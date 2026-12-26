@@ -83,6 +83,7 @@ button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 #cardStep{font-size:13px;font-weight:700;line-height:26px;height:26px;color:var(--soft);text-transform:uppercase;letter-spacing:.6px}
 #cardText{font-family:var(--hand);font-size:27px;line-height:30px;min-height:30px}
 #cardText.small{font-size:21px}
+#cardText.tiny{font-size:18px}
 #cardNote{font-family:var(--hand);font-size:21px;line-height:30px;min-height:30px;color:var(--accent-ink)}
 .stage{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;touch-action:none;position:relative;margin:0 -14px;padding:0 14px}
 .stage svg.scene{flex:1;min-height:0;width:100%;overflow:visible;display:block}
@@ -103,12 +104,15 @@ button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
 @keyframes wob{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 #hint{background:var(--card);border:3px solid var(--ink);border-radius:14px;padding:8px 10px;font-size:16px;font-weight:700}
 #hint svg{display:block;width:100%;height:46px;margin-top:6px}
-.pantry{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0;align-content:center}
+.pantry{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0;align-content:center}
 .tile{border:3px solid var(--ink);border-radius:14px;background:var(--card);padding:6px 2px 8px;font-weight:700;font-size:15px;line-height:1.1;display:flex;flex-direction:column;align-items:center;gap:2px}
 .tile svg{width:52px;height:52px}
 .pantry.many{grid-template-columns:repeat(4,1fr);gap:6px}
 .pantry.many .tile{font-size:12.5px;border-radius:12px}
 .pantry.many .tile svg{width:40px;height:40px}
+.pantry.lots{gap:5px;padding:6px 0}
+.pantry.lots .tile{font-size:11.5px;padding:4px 1px 5px}
+.pantry.lots .tile svg{width:32px;height:32px}
 .tile.got{background:var(--accent-2)}
 .q{display:flex;gap:8px;width:100%}
 .steam{animation:steam 2.4s ease-in-out infinite}
@@ -162,8 +166,9 @@ const chefName = () => isGabe() ? 'Gabe' : 'Lily';
 /* ---------- amounts ---------- */
 /* Every amount is a whole number of 1/24 teaspoons, so halves, thirds, quarters and eighths stay exact. */
 const BASE = { tsp: 24, tbsp: 72, cup: 1152 };
-const WORDS = { tsp: ['teaspoon', 'teaspoons'], tbsp: ['tablespoon', 'tablespoons'], cup: ['cup', 'cups'] };
-const ALIAS = { teaspoon: 'tsp', teaspoons: 'tsp', tsp: 'tsp', tablespoon: 'tbsp', tablespoons: 'tbsp', tbsp: 'tbsp', cup: 'cup', cups: 'cup' };
+const WORDS = { tsp: ['teaspoon', 'teaspoons'], tbsp: ['tablespoon', 'tablespoons'], cup: ['cup', 'cups'], lb: ['pound', 'pounds'], oz: ['ounce', 'ounces'], g: ['gram', 'grams'] };
+const ALIAS = { teaspoon: 'tsp', teaspoons: 'tsp', tsp: 'tsp', tablespoon: 'tbsp', tablespoons: 'tbsp', tbsp: 'tbsp', cup: 'cup', cups: 'cup',
+  lb: 'lb', lbs: 'lb', pound: 'lb', pounds: 'lb', oz: 'oz', ounce: 'oz', ounces: 'oz', g: 'g', gram: 'g', grams: 'g' };
 function parseQty(s){
   const m = String(s).trim().match(/^(\d+)?\s*(?:(\d+)\/(\d+))?\s*([a-zA-Z]+)$/);
   if (!m || (m[1] === undefined && m[2] === undefined)) return null;
@@ -183,13 +188,14 @@ function frac(n, den){
 }
 function unitWords(unit){ return WORDS[unit] || [unit, unit + 's']; }
 function amountText(n, unit){ const per = BASE[unit] || 24, w = unitWords(unit); return frac(n, per) + ' ' + (n > 0 && n <= per ? w[0] : w[1]); }
-function toolLabel(t){ return frac(t.n, t.per) + ' ' + unitWords(t.unit)[0]; }
+function toolLabel(t){ return amountText(t.n, t.unit); }
 function toolWord(t){ return t.unit === 'cup' ? 'scoop' : t.vol ? 'spoon' : ''; }
 function kidName(t){
   if (t.unit === 'cup') return t.n >= 1152 ? 'big scoop' : t.n >= 384 ? 'scoop' : 'small scoop';
   if (t.unit === 'tbsp') return t.n >= 72 ? 'big spoon' : 'spoon';
   if (t.unit === 'tsp') return t.n >= 24 ? 'teaspoon' : t.n >= 12 ? 'little spoon' : 'tiny spoon';
-  return t.n * 2 === t.per ? 'half ' + t.unit : t.n === t.per ? t.unit : toolLabel(t);
+  const w = unitWords(t.unit)[0];
+  return t.n * 2 === t.per ? 'half ' + w : t.n === t.per ? w : 'scoop';
 }
 function pl(n, word){ return n === 1 ? word : word + 's'; }
 function timeText(min){ const h = Math.floor(min / 60) % 12 || 12, m = Math.round(min % 60); return h + ':' + String(m).padStart(2, '0'); }
@@ -231,8 +237,9 @@ function buzz(ms){ try { if (navigator.vibrate) navigator.vibrate(ms); } catch (
 /* ---------- small animation helpers ---------- */
 const live = new Set();
 const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SPEED = /[?&]fast=1/.test(location.search) ? 0.12 : 1;
 function tween(ms, fn, done){
-  if (calm) ms = Math.min(ms, 1);
+  ms *= SPEED; if (calm) ms = Math.min(ms, 1);
   const t0 = performance.now(); let id;
   const job = { stop(){ cancelAnimationFrame(id); live.delete(job); } };
   const tick = now => {
@@ -296,12 +303,16 @@ function container(look, color, label){
   if (look === 'can') return `<rect x="36" y="140" width="68" height="110" rx="6" fill="#C9D1D8" stroke="${INK}" stroke-width="3"/><path d="M36 166h68M36 232h68" stroke="${INK}" stroke-width="2" opacity=".4"/><ellipse cx="70" cy="141" rx="34" ry="7" fill="${color}" stroke="${INK}" stroke-width="3"/>` + labelTag(70, 186, label);
   if (look === 'carton') return `<rect x="38" y="138" width="64" height="112" rx="5" fill="#F7F9FA" stroke="${INK}" stroke-width="3"/><path d="M38 160h64" stroke="${INK}" stroke-width="2" opacity=".4"/><rect x="38" y="226" width="64" height="12" fill="${color}" opacity=".9"/><ellipse cx="70" cy="139" rx="32" ry="6" fill="${color}" stroke="${INK}" stroke-width="3"/>` + labelTag(70, 180, label);
   if (look === 'egg') return `<g fill="${color}" stroke="${INK}" stroke-width="2.5"><ellipse cx="46" cy="212" rx="11" ry="14"/><ellipse cx="70" cy="212" rx="11" ry="14"/><ellipse cx="94" cy="212" rx="11" ry="14"/></g><rect x="26" y="212" width="88" height="38" rx="8" fill="#C9B79A" stroke="${INK}" stroke-width="3"/>` + labelTag(70, 220, label);
+  if (look === 'tray') return `<ellipse cx="70" cy="214" rx="42" ry="18" fill="${color}" stroke="${INK}" stroke-width="3"/><rect x="24" y="214" width="92" height="36" rx="8" fill="#F4FAFB" stroke="${INK}" stroke-width="3"/>` + labelTag(70, 220, label);
   return `<rect x="36" y="136" width="68" height="114" rx="12" fill="#F4FAFB" stroke="${INK}" stroke-width="3"/><path d="M38 172h64v66q0 10-10 10H48q-10 0-10-10z" fill="${color}"/><ellipse cx="70" cy="138" rx="32" ry="6" fill="#DCE9EC" stroke="${INK}" stroke-width="3"/>` + labelTag(70, 196, label);
 }
 /* One whole item, drawn around 0,0 (an egg, a bay leaf). */
 function itemArt(look, color){
   if (look === 'egg') return `<ellipse cx="0" cy="0" rx="11" ry="14" fill="${color}" stroke="${INK}" stroke-width="2.5"/>`;
   if (look === 'leaf') return `<path d="M-14 6q4-18 26-16-2 20-24 18z" fill="${color}" stroke="${INK}" stroke-width="2.5"/><path d="M-12 6q10-6 22-14" fill="none" stroke="${INK}" stroke-width="1.5"/>`;
+  if (look === 'beef') return `<rect x="-12" y="-10" width="24" height="20" rx="5" fill="${color}" stroke="${INK}" stroke-width="2.5"/>`;
+  if (look === 'shrimp') return `<path d="M-9 8q-8-18 8-20t13 12q-3 8-11 8" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M-9 8q-8-18 8-20t13 12q-3 8-11 8" fill="none" stroke="${color}" stroke-width="6.5" stroke-linecap="round"/>`;
+  if (look === 'garlic') return `<path d="M0 13q-13-12 0-28q13 16 0 28z" fill="${color}" stroke="${INK}" stroke-width="2.5"/>`;
   return `<circle cx="0" cy="0" r="11" fill="${color}" stroke="${INK}" stroke-width="2.5"/>`;
 }
 function bowlSide(cx){
@@ -353,8 +364,15 @@ function tileIcon(look, color){
     egg: `<ellipse cx="26" cy="28" rx="13" ry="17" fill="${color}" ${o}/>`,
     onion: `<path d="M26 12q18 6 18 20t-18 14Q8 46 8 32t18-20z" fill="${color}" ${o}/><path d="M26 12q-6 14 0 34M26 12q6 14 0 34" fill="none" stroke="#B98AA8" stroke-width="2"/><path d="M26 12V6" ${o} stroke-linecap="round"/>`,
     leaf: `<path d="M8 38q4-26 36-24-2 28-34 26z" fill="${color}" ${o}/><path d="M10 38q14-8 30-22" fill="none" stroke="${INK}" stroke-width="1.5"/>`,
-    bottle: `<rect x="20" y="4" width="12" height="10" rx="2" fill="#8C8279" ${o}/><path d="M16 22q0-8 6-8h8q6 0 6 8v20q0 5-5 5H21q-5 0-5-5z" fill="${color}" ${o}/>`
+    bottle: `<rect x="20" y="4" width="12" height="10" rx="2" fill="#8C8279" ${o}/><path d="M16 22q0-8 6-8h8q6 0 6 8v20q0 5-5 5H21q-5 0-5-5z" fill="${color}" ${o}/>`,
+    garlic: `<path d="M26 8q-4 8-12 15t0 20q12 6 24 0 8-13 0-20T26 8z" fill="${color}" ${o}/><path d="M26 14v30M19 26q-3 9 1 17M33 26q3 9-1 17" fill="none" stroke="${INK}" stroke-width="1.5"/>`,
+    carrot: `<path d="M40 12l5-7M42 17h8M36 10V3" stroke="#5E8B3A" stroke-width="3" stroke-linecap="round"/><path d="M43 18q3 9-5 12L11 46q-5 1-3-5l23-29q7-3 12 6z" fill="${color}" ${o}/>`,
+    potato: `<ellipse cx="26" cy="28" rx="19" ry="14" fill="${color}" ${o} transform="rotate(-15 26 28)"/><g fill="${INK}" opacity=".5"><circle cx="19" cy="27" r="1.8"/><circle cx="31" cy="23" r="1.8"/><circle cx="29" cy="33" r="1.8"/></g>`,
+    shrimp: `<path d="M14 38q-9-24 12-26t18 15q-4 12-15 12" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/><path d="M14 38q-9-24 12-26t18 15q-4 12-15 12" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>`,
+    cheese: `<path d="M6 36l34-20 6 20z" fill="${color}" ${o}/><path d="M6 36h40v8H6z" fill="${color}" ${o}/><g fill="${INK}" opacity=".45"><circle cx="28" cy="29" r="2.5"/><circle cx="38" cy="31" r="2"/></g>`,
+    box: `<rect x="12" y="8" width="28" height="38" rx="3" fill="#F7F9FA" ${o}/><rect x="16" y="18" width="20" height="16" fill="${color}" stroke="${INK}" stroke-width="1.5"/>`
   };
+  pics.meat = pics.steak;
   return `<svg viewBox="0 0 52 52">${pics[look] || `<rect x="13" y="12" width="26" height="36" rx="6" fill="#F4FAFB" ${o}/><path d="M15 24h22v18q0 4-4 4H19q-4 0-4-4z" fill="${color}"/><rect x="15" y="6" width="22" height="7" rx="2" fill="#8C8279" ${o}/>`}</svg>`;
 }
 /* Things the shelf can hold that no recipe needs. A recipe names the ones it wants as decoys. */
@@ -379,6 +397,58 @@ async function loadRecipes(){
   return out;
 }
 function toolsOf(st){ return (st.tools || []).map(parseQty); }
+/* When a recipe step names no "tools", the game picks the clean scoop itself, a different one each play.
+   Every choice divides the card amount evenly, so 1 1/2 cups can get the 1/2 or the 1/4 cup but never the 1/3. */
+const STD = { cup: ['1 cup', '1/2 cup', '1/3 cup', '1/4 cup'], tbsp: ['1 tbsp', '1/2 tbsp'], tsp: ['1 tsp', '1/2 tsp', '1/4 tsp'] };
+function niceWhole(v){ while (v >= 10 && v % 10 === 0) v /= 10; return v === 1 || v === 2 || v === 3 || v === 5; }
+function scoopChoices(amt, easy){
+  const out = [], add = (tools, weight) => out.push({ tools, weight, key: tools.map(t => t.n + t.unit).join('+') });
+  if (amt.vol) {
+    const fam = STD[amt.unit].map(parseQty), max = easy ? 9 : 8;
+    for (const t of fam) { const k = amt.n / t.n; if (Number.isInteger(k) && k >= 2 && k <= max) add([t], 3); }
+    if (!easy) {
+      for (const big of fam) for (const small of fam) {             // two scoops to combine, like 1 cup and 1/4 cup
+        if (small.n >= big.n || big.n > amt.n || big.n % small.n) continue;
+        const rem = amt.n % big.n; if (!rem || rem % small.n) continue;
+        const nb = Math.floor(amt.n / big.n), ns = rem / small.n;
+        if (nb + ns <= 5 && ns <= 3) add([big, small], 1.5);
+      }
+      if (amt.unit === 'tbsp') for (const t of [parseQty('1 tsp'), parseQty('1/2 tsp')]) { const k = amt.n / t.n; if (Number.isInteger(k) && k <= 9) add([t], 1); }
+      if (amt.unit === 'cup' && amt.n <= 576) { const t = parseQty('1 tbsp'), k = amt.n / t.n; if (Number.isInteger(k) && k <= 8) add([t], 0.6); }
+    }
+    if (!out.length && amt.unit === 'tsp' && amt.n % 3 === 0 && amt.n / 3 <= 8) add([{ n: 3, unit: 'tsp', per: 24, vol: true }], 1);   // the 1/8 teaspoon
+    if (!out.length) { const t = fam.filter(x => amt.n % x.n === 0)[0]; if (t) add([t], 1); }
+  } else {
+    for (const k of [2, 3, 4, 5, 6, 8]) {                            // pounds, grams, ounces, cans: halves, quarters or round numbers
+      const v = amt.n / k; if (!Number.isInteger(v)) continue;
+      if (v === 6 || v === 12 || (v % 24 === 0 && niceWhole(v / 24))) add([{ n: v, unit: amt.unit, per: 24, vol: false }], 3);
+    }
+    if (!out.length) add([{ n: amt.n, unit: amt.unit, per: 24, vol: false }], 1);
+  }
+  return out;
+}
+function gabeStart(T){
+  const r = Math.random();
+  if (T <= 5 && r < 0.2) return 0;                                                    // plain counting
+  if (T >= 2 && r < 0.7) return 1 + Math.floor(Math.random() * (T - 1));              // some already in: how many more?
+  return T + 1 + Math.floor(Math.random() * Math.max(1, Math.min(3, 10 - T)));        // too many went in: how many come out?
+}
+function chooseScoops(st, amt, gabe){
+  const g = st.gabe || {}, slot = [S.player, R.id, S.step].join('/');
+  const draw = list => {
+    saved = Store.load(); saved.last = saved.last || {};
+    let pool = list.length > 2 ? list.filter(c => c.key !== saved.last[slot]) : list;            // with a real choice, not the same scoop as last time
+    if (!pool.length) pool = list;
+    let r = Math.random() * pool.reduce((a, c) => a + c.weight, 0), got = pool[pool.length - 1];
+    for (const c of pool) { r -= c.weight; if (r <= 0) { got = c; break; } }
+    saved.last[slot] = got.key; Store.save(saved); return got.tools;
+  };
+  if (gabe) {
+    const tool = g.tool ? parseQty(g.tool) : st.tools ? toolsOf(st)[0] : draw(scoopChoices(amt, true))[0];
+    return { tools: [tool], start: Number.isInteger(g.start) ? g.start : gabeStart(amt.n / tool.n) };
+  }
+  return { tools: st.tools ? toolsOf(st) : draw(scoopChoices(amt, false)), start: 0 };
+}
 function checkRecipe(r){
   const bad = [], ing = r.ingredients || {};
   if (!r.title) bad.push('The recipe needs a title.');
@@ -389,10 +459,12 @@ function checkRecipe(r){
     if (st.do === 'measure') {
       const amt = parseQty(st.amount), tools = toolsOf(st);
       if (!amt) { bad.push(at + 'the amount "' + st.amount + '" could not be read.'); return; }
-      if (!tools.length || tools.some(t => !t)) { bad.push(at + 'a scoop size could not be read.'); return; }
-      if (tools.some(t => t.vol !== amt.vol || (!t.vol && t.unit !== amt.unit))) { bad.push(at + 'the scoop and the amount use units that cannot be compared.'); return; }
-      if (amt.n % tools.reduce((g, t) => gcd(g, t.n), 0)) bad.push(at + 'the scoops cannot add up to exactly ' + st.amount + '.');
-      const gt = st.gabe && st.gabe.tool ? parseQty(st.gabe.tool) : tools[0];
+      if (st.tools) {
+        if (!tools.length || tools.some(t => !t)) { bad.push(at + 'a scoop size could not be read.'); return; }
+        if (tools.some(t => t.vol !== amt.vol || (!t.vol && t.unit !== amt.unit))) { bad.push(at + 'the scoop and the amount use units that cannot be compared.'); return; }
+        if (amt.n % tools.reduce((g, t) => gcd(g, t.n), 0)) bad.push(at + 'the scoops cannot add up to exactly ' + st.amount + '.');
+      }
+      const gt = st.gabe && st.gabe.tool ? parseQty(st.gabe.tool) : st.tools ? tools[0] : scoopChoices(amt, true)[0].tools[0];
       if (!gt || amt.n % gt.n) bad.push(at + 'the scoop for the easier mode does not divide ' + st.amount + '.');
     }
     if (st.do === 'count' && !(st.n >= 1)) bad.push(at + 'it needs a whole number n.');
@@ -406,7 +478,7 @@ function checkRecipe(r){
 }
 
 /* ---------- screen plumbing ---------- */
-function setCard(text, note, small){ $('cardText').textContent = text || ''; $('cardText').className = small ? 'small' : ''; $('cardNote').textContent = note || ''; }
+function setCard(text, note, small){ $('cardText').textContent = text || ''; $('cardText').className = small === 2 ? 'tiny' : small ? 'small' : ''; $('cardNote').textContent = note || ''; }
 function say(t){ $('says').textContent = t || ''; }
 function setControls(html, tight){ $('controls').className = tight ? 'tight' : ''; $('controls').innerHTML = html; }
 function nextButton(label){
@@ -497,7 +569,7 @@ function showArt(show){
       row.push((px, py) => show.look === 'cup'
         ? `<path d="M${px - 15} ${py - 16}h30l-4 34h-22z" fill="${done ? '#F4FAFB' : '#E6C777'}" stroke="${INK}" stroke-width="2.5"/><path d="M${px + 15} ${py - 8}h8v14h-9" fill="none" stroke="${INK}" stroke-width="2.5"/>${done ? `<path d="M${px - 9} ${py - 4}l18 16M${px + 9} ${py - 4}l-18 16" stroke="#C0392B" stroke-width="3" stroke-linecap="round"/>` : ''}`
         : `<ellipse cx="${px}" cy="${py}" rx="19" ry="9" fill="#D9A03C" stroke="${INK}" stroke-width="2.5"/><ellipse cx="${px}" cy="${py - 3}" rx="19" ry="9" fill="#E8B95A" stroke="${INK}" stroke-width="2.5"/>`);
-      if (row.length >= 6) flush();
+      if (row.length >= perRow) flush();
     }
     if (gi < groups.length - 1 && total <= 6) row.push(() => '');
   });
@@ -534,9 +606,9 @@ RENDER.gather = function(){
   const extra = (R.decoys || []).map(d => typeof d === 'string' ? Object.assign({ id: d }, DECOYS[d]) : d).filter(d => d && d.short).map(d => ({ id: 'x-' + d.id, name: d.short, look: d.look, color: d.color, need: false }));
   const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; };
   const all = need.concat(extra).sort((a, b) => hash(a.id + R.id) - hash(b.id + R.id));
-  setCard(need.map(p => p.name).join(', '), 'Get out everything on the card.', need.length > 6);
+  setCard(need.map(p => p.name).join(', '), 'Get out everything on the card.', need.length > 10 ? 2 : need.length > 6);
   const got = new Set();
-  $('stage').innerHTML = `<div class="pantry${all.length > 9 ? ' many' : ''}">` + all.map(p => `<button class="tile" data-id="${p.id}">${tileIcon(p.look, p.color)}${esc(p.name)}</button>`).join('') + '</div>';
+  $('stage').innerHTML = `<div class="pantry${all.length > 12 ? ' many lots' : all.length > 9 ? ' many' : ''}">` + all.map(p => `<button class="tile" data-id="${p.id}">${tileIcon(p.look, p.color)}${esc(p.name)}</button>`).join('') + '</div>';
   say('Tap what the card asks for.');
   DBG.ids = need.map(p => p.id); DBG.decoy = extra.length ? extra[0].id : null;
   $('stage').querySelectorAll('.tile').forEach(b => b.onclick = () => {
@@ -555,19 +627,18 @@ RENDER.count = st => runMeasure(st, true);
 function runMeasure(st, isCount){
   const ing = R.ingredients[st.what], gabe = isGabe();
   const amt = isCount ? { n: st.n, unit: 'item', per: 1, vol: false } : parseQty(st.amount);
-  const allTools = isCount ? [{ n: 1, unit: 'item', per: 1, vol: false }] : toolsOf(st);
-  const multi = !isCount && !gabe && allTools.length > 1;
-  const tools = multi ? allTools : [(!isCount && gabe && st.gabe && st.gabe.tool) ? parseQty(st.gabe.tool) : allTools[0]];
-  const tool = tools[0];
+  const chosen = isCount ? { tools: [{ n: 1, unit: 'item', per: 1, vol: false }], start: (gabe && st.gabe && st.gabe.start) || 0 } : chooseScoops(st, amt, gabe);
+  const tools = chosen.tools, multi = tools.length > 1, tool = tools[0];
   const mode = isCount ? 'items' : gabe ? 'scoops' : 'amount';
   const T = amt.n / tool.n;                                   // scoops (or items) the card needs with the first tool
-  const start = (gabe && st.gabe && st.gabe.start) || 0;      // already in, counted in scoops of tool
+  const start = chosen.start;                                 // already in, counted in scoops of tool
   const ms = { have: start * tool.n, mine: tools.map(() => 0), busy: false, hint: false };
   const itemOne = ing.one || ing.name, itemMany = ing.many || ing.name + 's';
   const noun = n => mode === 'items' ? (n === 1 ? itemOne : itemMany) : pl(n, kidName(tool));
   const verbIn = isCount ? 'Add one' : tool.vol ? 'Scoop in' : 'Add';
   const verbOut = isCount ? 'Take one out' : tool.vol ? 'Scoop out' : 'Take out';
-  const haveText = () => mode === 'amount' ? amountText(ms.have, amt.unit) : (ms.have / tool.n) + ' ' + noun(ms.have / tool.n);
+  const sayIn = (!multi && tool.vol && tool.unit !== amt.unit) ? tool.unit : amt.unit;       // 7 tablespoons reads better than 7/16 cup
+  const haveText = () => mode === 'amount' ? amountText(ms.have, sayIn) : (ms.have / tool.n) + ' ' + noun(ms.have / tool.n);
   const targetText = mode === 'amount' ? amountText(amt.n, amt.unit) : T + ' ' + noun(T);
 
   if (mode === 'amount') {
@@ -578,11 +649,11 @@ function runMeasure(st, isCount){
       start === 0 ? (isCount ? `Tap Add one for each ${itemOne}.` : 'Count them in.') :
       start < T ? `${start} ${start === 1 ? 'is' : 'are'} already in the bowl. How many more?` : `Oops! ${start} went in. That is too many.`);
   }
-  DBG.single = !multi; DBG.net = T - start;
+  DBG.single = !multi; DBG.net = T - start; DBG.tools = tools.map(toolLabel); DBG.target = targetText; DBG.pinned = !!st.tools;
   if (multi) { let left = amt.n; DBG.multi = tools.map((t, i) => i).sort((a, b) => tools[b].n - tools[a].n).reduce((acc, i) => { acc[i] = Math.floor(left / tools[i].n); left -= acc[i] * tools[i].n; return acc; }, []); }
 
-  const look = ing.look === 'egg' ? 'egg' : ['bag', 'can', 'carton'].includes(ing.look) ? ing.look : 'jar';
-  const dip = look === 'egg' ? 132 : 44;
+  const look = { egg: 'egg', bag: 'bag', can: 'can', carton: 'carton', box: 'carton', steak: 'tray', meat: 'tray', shrimp: 'tray', garlic: 'tray' }[ing.look] || 'jar';
+  const dip = look === 'egg' || look === 'tray' ? 132 : 44;
   function scene(){
     let legend = '';
     if (mode === 'amount' && tool.vol && tools.some(t => t.unit !== amt.unit)) {
@@ -651,7 +722,7 @@ function runMeasure(st, isCount){
       if (mode === 'scoops') for (let k = 1; k <= Math.min(n, 12); k++) { const y = 245 - (k / T) * 120; if (y > 62) ticks += `<line x1="112" y1="${y.toFixed(1)}" x2="208" y2="${y.toFixed(1)}" stroke="${INK}" stroke-width="1" opacity=".35"/>`; }
       body = `<clipPath id="jc"><rect x="112" y="52" width="96" height="193" rx="8"/></clipPath><path d="M210 90h22q14 0 14 14v52q0 14-14 14h-22" fill="none" stroke="${INK}" stroke-width="6"/>
         <rect x="110" y="50" width="100" height="197" rx="10" fill="#F4FAFB" stroke="${INK}" stroke-width="3"/>
-        <g clip-path="url(#jc)"><rect id="fill" x="112" y="245" width="96" height="0" fill="${ing.color}"/><line id="top" x1="112" x2="208" y1="245" y2="245" stroke="${INK}" stroke-width="2"/>${ticks}</g>
+        <g clip-path="url(#jc)"><rect id="fill" x="112" y="245" width="96" height="0" fill="${/^#f{6}$/i.test(ing.color) ? '#E9E9E2' : ing.color}"/><line id="top" x1="112" x2="208" y1="245" y2="245" stroke="${INK}" stroke-width="2"/>${ticks}</g>
         <line x1="96" y1="125" x2="224" y2="125" stroke="#C0392B" stroke-width="3" stroke-dasharray="7 5"/>
         <text x="92" y="118" font-size="14" text-anchor="end" fill="#C0392B">card says</text><text x="92" y="136" font-size="14" text-anchor="end" fill="#C0392B">${esc(lineText)}</text>`;
     }
@@ -687,6 +758,10 @@ function runMeasure(st, isCount){
       h.innerHTML = (now < T ? 'The card needs every circle full. Count the empty ones.' : 'The red ones are extra. Count them.') + `<svg viewBox="0 0 ${Math.max(320, n * 26 + 8)} 46">${c}</svg>`;
     } else {
       const t = tools.reduce((a, b) => a.n <= b.n ? a : b), per = BASE[amt.unit] || 24, parts = per / t.n, w = toolWord(t);
+      if (t.unit === amt.unit && t.n >= per) {            // whole scoops, or round numbers like 100 grams
+        h.innerHTML = t.n === per ? `Each one is ${toolLabel(t)}. Count them up to ${targetText}.` : `Count by ${frac(t.n, per)}s: ${amountText(t.n, t.unit)}, ${amountText(2 * t.n, t.unit)}... Keep going until you reach ${targetText}.`;
+        return;
+      }
       const name = t.n === t.per ? unitWords(t.unit)[1] : toolLabel(t) + (w ? ' ' + w + 's' : 's');
       const lab = t.unit !== amt.unit ? (t.n === t.per ? '' : frac(t.n, t.per) + ' ') + t.unit : frac(t.n, t.per);
       let c = '';
@@ -703,10 +778,12 @@ RENDER.stir = function(st){
   setCard(st.card || 'Stir it all together.', st.note || 'Draw circles with your finger.');
   const spots = [[150, 140, 82], [188, 198, 44], [112, 106, 28], [206, 112, 24]];
   const raw = from.map((c, i) => `<circle cx="${spots[i % 4][0]}" cy="${spots[i % 4][1]}" r="${spots[i % 4][2]}" fill="${c}" stroke="rgba(0,0,0,.12)" stroke-width="2"/>`).join('');
-  const chunks = st.chunks ? CHUNK_SPOTS.map(([x, y]) => `<rect x="${x - 6}" y="${y - 6}" width="12" height="11" rx="3" fill="${st.chunks}"/>`).join('') : '';
+  const chunks = st.chunks ? `<g id="chunks" fill="${st.chunks}">` + CHUNK_SPOTS.map(([x, y]) => `<rect x="${x - 6}" y="${y - 6}" width="12" height="11" rx="3"/>`).join('') + '</g>' : '';
+  const noodles = st.noodles ? `<g fill="none" stroke="${st.noodles}" stroke-width="5" stroke-linecap="round">` + [0, 1, 2, 3, 4, 5].map(i => `<path d="M${58 + i * 5} ${92 + i * 22}q32-22 64 0t64 0t56-4"/>`).join('') + '</g>' : '';
+  run.noodles = noodles;
   $('stage').innerHTML = svgOpen('YMid') + vesselTop(vessel) + `<clipPath id="bc"><circle cx="160" cy="150" r="106"/></clipPath><g clip-path="url(#bc)">` +
     (dough ? '' : `<circle cx="160" cy="150" r="106" fill="${from[0]}"/>`) + `<g id="raw">${raw}</g>` +
-    `<g id="mixed" opacity="0">${dough ? `<path d="M70 150c0-55 45-85 95-80s85 40 80 90-50 80-95 75-80-35-80-85z" fill="${to}" stroke="rgba(0,0,0,.18)" stroke-width="3"/>` : `<circle cx="160" cy="150" r="106" fill="${to}"/>`}</g>${chunks}` +
+    `<g id="mixed" opacity="0">${dough ? `<path d="M70 150c0-55 45-85 95-80s85 40 80 90-50 80-95 75-80-35-80-85z" fill="${to}" stroke="rgba(0,0,0,.18)" stroke-width="3"/>` : `<circle cx="160" cy="150" r="106" fill="${to}"/>`}</g>${noodles}${chunks}` +
     `<g id="swirl" fill="none" stroke="rgba(0,0,0,.16)" stroke-width="4" stroke-linecap="round"><path d="M160 90a60 60 0 0 1 52 30"/><path d="M160 210a60 60 0 0 1-52-30"/><path d="M120 150a40 40 0 0 1 20-34"/></g></g>` +
     `<g id="spoon"><line x1="250" y1="40" x2="190" y2="120" stroke="#B88E5C" stroke-width="10" stroke-linecap="round"/><ellipse cx="186" cy="126" rx="15" ry="20" fill="#DDB886" stroke="${INK}" stroke-width="2.5" transform="rotate(-37 186 126)"/></g></svg>`;
   const svg = $('stage').querySelector('svg'); let last = null, total = 0, done = false; const NEED = Math.PI * 2 * (st.turns || 3);
@@ -719,6 +796,7 @@ RENDER.stir = function(st){
     last = a;
     const pr = Math.min(1, total / NEED), r = Math.min(d, 86), sx = 160 + Math.cos(a) * r, sy = 150 + Math.sin(a) * r;
     $('raw').setAttribute('opacity', (1 - pr).toFixed(2)); $('mixed').setAttribute('opacity', pr.toFixed(2));
+    if (st.chunksTo) $('chunks').setAttribute('fill', mixColor(st.chunks, st.chunksTo, pr));
     $('swirl').setAttribute('transform', `rotate(${(total * 57.3 % 360).toFixed(0)} 160 150)`);
     $('spoon').setAttribute('transform', `translate(${(sx - 186).toFixed(1)} ${(sy - 126).toFixed(1)})`);
     if (pr >= 1) { done = true; finish(st, 'All mixed.'); }
@@ -762,17 +840,31 @@ function steakSlices(count, cuts, x0, y, w, h){
   }
   return s;
 }
+const CHOP = {
+  onion:  { fill: '#F4E3EC', line: '#B98AA8', dice: 9 },
+  garlic: { fill: '#F7F1DF', line: '#BFAE80', dice: 6 },
+  carrot: { fill: '#E8862E', line: '#B5611A', dice: 13 },
+  potato: { fill: '#E9CF95', line: '#B5975A', dice: 16 }
+};
+function chopWhole(item, c){
+  if (item === 'onion') return `<path d="M90 190q0-80 70-80t70 80z" fill="${c.fill}" stroke="${INK}" stroke-width="3"/><path d="M110 190q0-60 50-60t50 60M132 190q0-40 28-40t28 40" fill="none" stroke="${c.line}" stroke-width="2.5"/>`;
+  if (item === 'garlic') return [112, 160, 208].map(x => `<path d="M${x} 198q-32-36 0-92q32 56 0 92z" fill="${c.fill}" stroke="${INK}" stroke-width="3"/><path d="M${x} 190q-9-32 0-70" fill="none" stroke="${c.line}" stroke-width="2"/>`).join('');
+  if (item === 'carrot') return [128, 176].map(y => `<path d="M230 ${y - 8}l9-10M232 ${y}h13M230 ${y + 8}l9 10" stroke="#5E8B3A" stroke-width="4" stroke-linecap="round"/><path d="M230 ${y - 17}q8 17 0 34L100 ${y + 5}q-10-5 0-10z" fill="${c.fill}" stroke="${INK}" stroke-width="3"/><path d="M204 ${y - 12}v10M176 ${y + 2}v9M150 ${y - 7}v8" stroke="${c.line}" stroke-width="2"/>`).join('');
+  return `<ellipse cx="124" cy="150" rx="40" ry="50" fill="${c.fill}" stroke="${INK}" stroke-width="3"/><ellipse cx="200" cy="154" rx="36" ry="44" fill="${c.fill}" stroke="${INK}" stroke-width="3"/><g fill="${c.line}"><circle cx="112" cy="132" r="3"/><circle cx="136" cy="168" r="3"/><circle cx="206" cy="140" r="3"/><circle cx="190" cy="172" r="3"/></g>`;
+}
 RENDER.chop = function(st){
-  const cuts = st.cuts || 4, item = st.item || 'steak';
+  const cuts = st.cuts || 4, item = st.item || 'steak', cfg = CHOP[item];
   setCard(st.card || 'Chop it up.', st.note || 'Swipe down to cut.');
   let n = 0;
   const board = `<rect x="30" y="52" width="260" height="200" rx="20" fill="#DDB886" stroke="${INK}" stroke-width="3"/>`;
   const draw = () => {
     let art;
-    if (item === 'onion') {
-      if (n >= cuts) { art = ''; for (let i = 0; i < 46; i++) { const x = 98 + (i * 73 + (i % 7) * 11) % 122, y = 102 + (i * 41 + (i % 5) * 23) % 94; art += `<rect x="${x}" y="${y}" width="9" height="9" rx="2" fill="#F4E3EC" stroke="#B98AA8" stroke-width="1.5" transform="rotate(${(i * 29) % 60} ${x + 4} ${y + 4})"/>`; } }
-      else { art = `<path d="M90 190q0-80 70-80t70 80z" fill="#F4E3EC" stroke="${INK}" stroke-width="3"/><path d="M110 190q0-60 50-60t50 60M132 190q0-40 28-40t28 40" fill="none" stroke="#B98AA8" stroke-width="2.5"/>`;
-        for (let i = 1; i <= n; i++) art += `<line x1="${90 + i * 140 / (cuts + 1)}" y1="104" x2="${90 + i * 140 / (cuts + 1)}" y2="194" stroke="${INK}" stroke-width="3" stroke-dasharray="6 4"/>`; }
+    if (cfg && n >= cuts) {
+      art = ''; const d = cfg.dice, count = Math.max(14, Math.min(46, Math.round(430 / d)));
+      for (let i = 0; i < count; i++) { const x = 96 + (i * 73 + (i % 7) * 11) % (130 - d), y = 100 + (i * 41 + (i % 5) * 23) % (102 - d); art += `<rect x="${x}" y="${y}" width="${d}" height="${d}" rx="2" fill="${cfg.fill}" stroke="${cfg.line}" stroke-width="1.5" transform="rotate(${(i * 29) % 60} ${x + d / 2} ${y + d / 2})"/>`; }
+    } else if (cfg) {
+      art = chopWhole(item, cfg);
+      for (let i = 1; i <= n; i++) art += `<line x1="${90 + i * 140 / (cuts + 1)}" y1="98" x2="${90 + i * 140 / (cuts + 1)}" y2="204" stroke="${INK}" stroke-width="3" stroke-dasharray="6 4"/>`;
     } else art = steakSlices(cuts + 1, n, 160 - (cuts + 1) * 13 - 12, 104, 26, 96);
     $('stage').innerHTML = svgOpen('YMid') + board + art + '</svg>';
   };
@@ -807,39 +899,67 @@ RENDER.fold = function(st){
 function slabScene(extra){
   return svgOpen('YMid') + `<rect x="26" y="46" width="268" height="208" rx="22" fill="#4A4F57" stroke="${INK}" stroke-width="3"/><rect x="42" y="62" width="236" height="176" rx="26" fill="#EBD9A8" stroke="#C9B37A" stroke-width="3"/><g id="marks">${extra || ''}</g></svg>`;
 }
+function sheetScene(extra){
+  return svgOpen('YMid') + `<rect x="22" y="50" width="276" height="200" rx="14" fill="#9AA5AF" stroke="${INK}" stroke-width="3"/><rect x="34" y="62" width="252" height="176" rx="8" fill="#C9D1D8"/><g id="marks">${extra || ''}</g></svg>`;
+}
+const cookieArt = (x, y, r, fill) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r}" fill="${fill}" stroke="${INK}" stroke-width="2.5"/><g fill="#4A2C1A"><circle cx="${x - r * .4}" cy="${y - r * .25}" r="${r * .16}"/><circle cx="${x + r * .35}" cy="${y - r * .1}" r="${r * .16}"/><circle cx="${x - r * .05}" cy="${y + r * .42}" r="${r * .16}"/></g>`;
 RENDER.poke = function(st){
-  const NEED = st.n || 10;
-  setCard(st.card || 'Poke dimples all over.', st.note || '');
-  run.marks = ''; $('stage').innerHTML = slabScene(); let n = 0;
+  const NEED = st.n || 10, cookies = st.look === 'cookies';
+  setCard(st.card || (cookies ? 'Drop spoonfuls onto the baking sheet.' : 'Poke dimples all over.'), st.note || '');
+  run.marks = ''; $('stage').innerHTML = cookies ? sheetScene() : slabScene(); let n = 0; const spots = [];
   const svg = $('stage').querySelector('svg');
-  say(`Poke the dough. ${NEED} dimples to go.`); DBG.n = NEED;
+  say(cookies ? `Tap the sheet to drop a spoonful. ${NEED} to go.` : `Poke the dough. ${NEED} dimples to go.`); DBG.n = NEED;
   $('stage').onpointerdown = e => {
     if (n >= NEED) return;
-    const p = svgPoint(svg, e); if (p.x < 54 || p.x > 266 || p.y < 74 || p.y > 226) return;
-    n++; Snd.wake(); Snd.pop(); buzz(12);
-    run.marks += `<ellipse cx="${p.x.toFixed(0)}" cy="${p.y.toFixed(0)}" rx="11" ry="9" fill="#D9C48C"/><path d="M${(p.x - 7).toFixed(0)} ${(p.y + 3).toFixed(0)}q7 6 14 0" fill="none" stroke="#F7EBC6" stroke-width="2.5" stroke-linecap="round"/>`;
+    const p = svgPoint(svg, e); if (p.x < 54 || p.x > 266 || p.y < 78 || p.y > 222) return;
+    if (cookies && spots.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 34)) { say('Leave some room. Cookies spread out.'); return; }
+    n++; spots.push(p); Snd.wake(); Snd.pop(); buzz(12);
+    run.marks += cookies ? cookieArt(p.x.toFixed(0), p.y.toFixed(0), 15, '#E3C58A')
+      : `<ellipse cx="${p.x.toFixed(0)}" cy="${p.y.toFixed(0)}" rx="11" ry="9" fill="#D9C48C"/><path d="M${(p.x - 7).toFixed(0)} ${(p.y + 3).toFixed(0)}q7 6 14 0" fill="none" stroke="#F7EBC6" stroke-width="2.5" stroke-linecap="round"/>`;
     $('marks').innerHTML = run.marks;
-    if (n >= NEED) finish(st, 'Dimples everywhere.'); else say(`${NEED - n} ${pl(NEED - n, 'dimple')} to go.`);
+    if (n >= NEED) finish(st, cookies ? 'All on the sheet, with room to spread.' : 'Dimples everywhere.');
+    else say(cookies ? `${NEED - n} more ${pl(NEED - n, 'spoonful')}.` : `${NEED - n} ${pl(NEED - n, 'dimple')} to go.`);
   };
 };
 RENDER.sprinkle = function(st){
-  const N = st.n || 3;
+  const N = st.n || 3, over = st.over;        // over: 'pot', 'pan' or 'bowl' sprinkles into a round dish; without it, onto the dough
   setCard(st.card || 'Sprinkle it on top.', st.note || 'Swipe across.');
-  $('stage').innerHTML = slabScene(run.marks || ''); let n = 0, flecks = '';
+  $('stage').innerHTML = over ? svgOpen('YMid') + vesselTop(over) + `<circle cx="160" cy="150" r="104" fill="${st.color || '#F1E3B8'}"/>${st.noodles ? run.noodles || '' : ''}<g id="marks"></g></svg>` : slabScene(run.marks || '');
+  let n = 0, flecks = '';
   say('Swipe across to sprinkle.'); DBG.n = N;
   onSwipe('side', () => {
     if (n >= N) return; n++; Snd.scoop(); buzz(10);
-    for (let i = 0; i < 16; i++) flecks += `<rect x="${(56 + Math.random() * 204).toFixed(0)}" y="${(74 + Math.random() * 148).toFixed(0)}" width="4" height="4" rx="1" fill="#fff" stroke="#BDB39E" stroke-width=".8"/>`;
-    $('marks').innerHTML = (run.marks || '') + flecks;
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 90;
+      const x = over ? 160 + Math.cos(a) * r : 56 + Math.random() * 204, y = over ? 150 + Math.sin(a) * r : 74 + Math.random() * 148;
+      flecks += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="4" height="4" rx="1" fill="${st.pepper && i % 2 ? '#4A4440' : '#fff'}" stroke="#BDB39E" stroke-width=".8"/>`;
+    }
+    $('marks').innerHTML = (over ? '' : run.marks || '') + flecks;
     if (n >= N) finish(st, 'Sprinkled.'); else say('A little more.');
   });
 };
+RENDER.squeeze = function(st){
+  const N = st.n || 3;
+  setCard(st.card || 'Add a squeeze of lemon juice.', st.note || 'Tap the lemon.');
+  let spokes = ''; for (let i = 0; i < 8; i++) spokes += `<line x1="160" y1="150" x2="${(160 + Math.cos(i * .785) * 32).toFixed(1)}" y2="${(150 + Math.sin(i * .785) * 32).toFixed(1)}" stroke="#E2C23A" stroke-width="2.5"/>`;
+  $('stage').innerHTML = svgOpen('YMid') + vesselTop(st.over || 'pot') + `<circle cx="160" cy="150" r="104" fill="${st.color || '#F1E3B8'}"/>${st.noodles ? run.noodles || '' : ''}<g id="marks"></g>` +
+    `<g id="lemon" style="cursor:pointer"><circle cx="160" cy="150" r="46" fill="#F3D34A" stroke="${INK}" stroke-width="3"/><circle cx="160" cy="150" r="36" fill="#FBEFA0"/>${spokes}</g></svg>`;
+  let n = 0, busy = false, drops = ''; say('Tap the lemon to squeeze it.'); DBG.n = N;
+  $('lemon').onclick = () => {
+    if (busy || n >= N) return; busy = true; n++; Snd.wake(); Snd.pop(); buzz(15);
+    for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283, r = 60 + Math.random() * 32; drops += `<path d="M${(160 + Math.cos(a) * r).toFixed(0)} ${(150 + Math.sin(a) * r).toFixed(0)}q-6 9 0 12t0-12z" fill="#F7E98A" stroke="#C9B037" stroke-width="1.5"/>`; }
+    $('marks').innerHTML = drops;
+    tween(300, p => { const k = 1 - Math.sin(p * Math.PI) * .16; $('lemon').setAttribute('transform', `translate(160 150) scale(${k.toFixed(3)}) translate(-160 -150)`); },
+      () => { busy = false; if (n >= N) finish(st, 'A little zing.'); else say(`${N - n} more ${pl(N - n, 'squeeze')}.`); });
+  };
+};
 
-/* Waiting steps: rise, oven, pan, slowcooker. A clock sweeps through the real time in a few seconds. */
+/* Waiting steps: rise, oven, pan, slowcooker, pressure, rack. A clock sweeps through the real time in a few seconds. */
 RENDER.wait = function(st){
   const scene = st.scene || 'oven', q = st[S.player], t0 = st.clock ? parseClock(st.clock) : null, mins = st.minutes || 0, secs = Math.min(10, st.seconds || 6);
   setCard(st.card || 'Wait for it.', st.note || '');
-  const CK = { rise: [262, 70, 44], oven: [268, 72, 42], slowcooker: [262, 62, 52], pan: [276, 46, 36] }[scene] || [268, 72, 42];
+  const cooker = scene === 'slowcooker' || scene === 'pressure';
+  const CK = cooker ? [262, 62, 52] : ({ rise: [262, 70, 44], oven: [268, 72, 42], pan: [276, 46, 36], rack: [262, 66, 48] }[scene] || [268, 72, 42]);
   const clock = t0 !== null ? clockFace(CK[0], CK[1], CK[2], 'ck') + `<text id="clockRead" x="${CK[0]}" y="${CK[1] + CK[2] + 20}" font-size="16" text-anchor="middle" fill="${INK}"></text>` : '';
   let step;                                                      // step(p) draws the scene at progress p
   if (scene === 'rise') {
@@ -848,35 +968,51 @@ RENDER.wait = function(st){
     step = p => { const e = ease(p), ry = 6 + e * 44, k = (ry * 1.75 + 6).toFixed(1);
       $('dome').setAttribute('ry', ry.toFixed(1)); $('dome').setAttribute('cy', (180 - ry * .35).toFixed(1));
       $('towel').setAttribute('opacity', '1'); $('towel').setAttribute('d', `M44 198L56 182C60 ${182 - k} 200 ${182 - k} 204 182L216 198z`); };
-  } else if (scene === 'slowcooker') {
+  } else if (cooker) {
+    const steel = scene === 'pressure', body = steel ? '#B9C2CA' : '#8E3B2F', ear = steel ? '#4A4F57' : '#6E2C22', on = st.dial || (steel ? 'HIGH' : 'LOW');
+    const lid = steel ? `<path d="M34 142q0-34 94-34t94 34z" fill="#8C959D" stroke="${INK}" stroke-width="3"/><rect x="118" y="92" width="20" height="18" rx="5" fill="#4A4F57" stroke="${INK}" stroke-width="3"/><rect x="170" y="100" width="12" height="12" rx="3" fill="#C0392B" stroke="${INK}" stroke-width="2.5"/>`
+                      : `<path d="M34 142q94-56 188 0z" fill="#DCE9EC" opacity=".85" stroke="${INK}" stroke-width="3"/><circle cx="128" cy="108" r="9" fill="#4A4F57" stroke="${INK}" stroke-width="3"/>`;
     $('stage').innerHTML = svgOpen() + COUNTER + clock +
-      `<g fill="none" stroke="#9FB4B8" stroke-width="4" stroke-linecap="round" id="wisps" opacity="0"><path class="steam" d="M70 120q-8-12 0-24"/><path class="steam b" d="M128 96q-8-12 0-24"/><path class="steam c" d="M186 120q-8-12 0-24"/></g>
-       <rect x="14" y="170" width="22" height="26" rx="7" fill="#6E2C22" stroke="${INK}" stroke-width="3"/><rect x="220" y="170" width="22" height="26" rx="7" fill="#6E2C22" stroke="${INK}" stroke-width="3"/>
-       <rect x="28" y="140" width="200" height="104" rx="24" fill="#8E3B2F" stroke="${INK}" stroke-width="3"/><rect x="36" y="240" width="184" height="10" rx="5" fill="#4A4F57" stroke="${INK}" stroke-width="3"/>
-       <g id="lid" opacity="0"><path d="M34 142q94-56 188 0z" fill="#DCE9EC" opacity=".85" stroke="${INK}" stroke-width="3"/><circle cx="128" cy="108" r="9" fill="#4A4F57" stroke="${INK}" stroke-width="3"/></g>
-       <rect x="88" y="196" width="80" height="32" rx="7" fill="${INK}"/><text id="dial" x="128" y="218" font-size="16" text-anchor="middle" fill="#F8CF52">OFF</text></svg>`;
-    step = p => { $('lid').setAttribute('opacity', '1'); $('wisps').setAttribute('opacity', p > .05 && p < 1 ? '1' : '0'); $('dial').textContent = 'LOW'; };
+      `<g fill="none" stroke="#9FB4B8" stroke-width="4" stroke-linecap="round" id="wisps" opacity="0"><path class="steam" d="M70 108q-8-12 0-24"/><path class="steam b" d="M176 92q-8-12 0-24"/><path class="steam c" d="M196 108q-8-12 0-24"/></g>
+       <rect x="14" y="170" width="22" height="26" rx="7" fill="${ear}" stroke="${INK}" stroke-width="3"/><rect x="220" y="170" width="22" height="26" rx="7" fill="${ear}" stroke="${INK}" stroke-width="3"/>
+       <rect x="28" y="140" width="200" height="104" rx="24" fill="${body}" stroke="${INK}" stroke-width="3"/><rect x="36" y="240" width="184" height="10" rx="5" fill="#4A4F57" stroke="${INK}" stroke-width="3"/>
+       <g id="lid" opacity="0">${lid}</g><rect x="84" y="196" width="88" height="32" rx="7" fill="${INK}"/><text id="dial" x="128" y="218" font-size="16" text-anchor="middle" fill="#F8CF52">OFF</text></svg>`;
+    step = p => { $('lid').setAttribute('opacity', '1'); $('wisps').setAttribute('opacity', p > .05 && p < 1 ? '1' : '0'); $('dial').textContent = on; };
   } else if (scene === 'pan') {
-    const from = st.from || '#F3D46B', to = st.to || '#F3D46B';
-    $('stage').innerHTML = svgOpen('YMid') + vesselTop('pan') + clock +
-      (st.melt ? `<ellipse id="puddle" cx="160" cy="154" rx="0" ry="0" fill="${to}" opacity=".85"/><rect id="pat" x="128" y="130" width="64" height="44" rx="6" fill="${from}" stroke="${INK}" stroke-width="2.5"/>` : `<circle id="food" cx="160" cy="150" r="100" fill="${from}"/>`) +
-      `<g fill="none" stroke="#E8E8EC" stroke-width="4" stroke-linecap="round" id="wisps" opacity="0"><path class="steam" d="M96 96q-8-12 0-24"/><path class="steam b" d="M160 74q-8-12 0-24"/><path class="steam c" d="M222 100q-8-12 0-24"/></g></svg>`;
+    const from = st.from || '#F3D46B', to = st.to || '#F3D46B', vessel = st.vessel || 'pan', dark = vessel === 'pan';
+    $('stage').innerHTML = svgOpen('YMid') + vesselTop(vessel) + clock +
+      (st.melt || st.puddle ? `<ellipse id="puddle" cx="160" cy="154" rx="0" ry="0" fill="${to}" opacity=".85"/>` + (st.melt ? `<rect id="pat" x="128" y="130" width="64" height="44" rx="6" fill="${from}" stroke="${INK}" stroke-width="2.5"/>` : '')
+                             : `<circle id="food" cx="160" cy="150" r="${dark ? 100 : 104}" fill="${from}"/>`) +
+      (st.boil ? `<g id="bub" opacity="0" fill="none" stroke="#fff" stroke-width="3">` + [[120, 130], [170, 110], [200, 160], [140, 180], [180, 196], [108, 166], [156, 148]].map(([x, y], i) => `<circle class="steam${['', ' b', ' c'][i % 3]}" cx="${x}" cy="${y}" r="${7 + i % 3 * 3}"/>`).join('') + '</g>' : '') +
+      `<g fill="none" stroke="${dark ? '#E8E8EC' : '#9FB4B8'}" stroke-width="4" stroke-linecap="round" id="wisps" opacity="0"><path class="steam" d="M96 96q-8-12 0-24"/><path class="steam b" d="M160 74q-8-12 0-24"/><path class="steam c" d="M222 100q-8-12 0-24"/></g></svg>`;
     step = p => { $('wisps').setAttribute('opacity', p > .05 ? '1' : '0');
-      if (st.melt) { const e = ease(p); $('puddle').setAttribute('rx', (e * 78).toFixed(1)); $('puddle').setAttribute('ry', (e * 62).toFixed(1));
-        $('pat').setAttribute('transform', `translate(160 152) scale(${(1 - e * .86).toFixed(3)}) translate(-160 -152)`); $('pat').setAttribute('opacity', (1 - e * .6).toFixed(2)); }
-      else $('food').setAttribute('fill', mixColor(from, to, p)); };
+      if ($('puddle')) { const e = ease(p); $('puddle').setAttribute('rx', (e * 78).toFixed(1)); $('puddle').setAttribute('ry', (e * 62).toFixed(1)); }
+      if ($('pat')) { const e = ease(p); $('pat').setAttribute('transform', `translate(160 152) scale(${(1 - e * .86).toFixed(3)}) translate(-160 -152)`); $('pat').setAttribute('opacity', (1 - e * .6).toFixed(2)); }
+      if ($('food')) $('food').setAttribute('fill', mixColor(from, to, p));
+      if ($('bub')) $('bub').setAttribute('opacity', p > .3 ? '1' : '0'); };
+  } else if (scene === 'rack') {
+    let bars = ''; for (let x = 40; x <= 220; x += 20) bars += `<line x1="${x}" y1="214" x2="${x}" y2="226" stroke="#8C959D" stroke-width="3"/>`;
+    $('stage').innerHTML = svgOpen() + COUNTER + clock +
+      `<g fill="none" stroke="#9FB4B8" stroke-width="4" stroke-linecap="round" id="wisps"><path class="steam" d="M70 180q-8-12 0-24"/><path class="steam b" d="M130 170q-8-12 0-24"/><path class="steam c" d="M190 180q-8-12 0-24"/></g>` + bars +
+      `<path d="M28 214h204M28 226h204M36 226v24M224 226v24" fill="none" stroke="#6E7780" stroke-width="4" stroke-linecap="round"/>` +
+      [64, 130, 196].map(x => `<ellipse cx="${x}" cy="206" rx="28" ry="9" fill="#C98E45" stroke="${INK}" stroke-width="2.5"/><g fill="#4A2C1A"><circle cx="${x - 10}" cy="204" r="3"/><circle cx="${x + 8}" cy="206" r="3"/><circle cx="${x}" cy="201" r="2.5"/></g>`).join('') + '</svg>';
+    step = p => $('wisps').setAttribute('opacity', (1 - p).toFixed(2));
   } else {
+    const cookies = st.food === 'cookies';
     $('stage').innerHTML = svgOpen() + COUNTER + clock +
       `<rect x="14" y="30" width="204" height="222" rx="14" fill="#D5DBE0" stroke="${INK}" stroke-width="3"/><rect x="14" y="30" width="204" height="40" rx="14" fill="#B9C2CA" stroke="${INK}" stroke-width="3"/><circle cx="46" cy="50" r="11" fill="#fff" stroke="${INK}" stroke-width="3"/><line x1="46" y1="50" x2="46" y2="42" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
        <text id="temp" x="150" y="57" font-size="18" text-anchor="middle" fill="${INK}">OFF</text><rect x="34" y="88" width="164" height="146" rx="12" fill="#3A2E28" stroke="${INK}" stroke-width="3"/><rect id="glow" x="36" y="90" width="160" height="142" rx="10" fill="#F2A24A" opacity="0"/>
-       <g id="tray" opacity="0"><line x1="40" y1="212" x2="192" y2="212" stroke="#9AA5AF" stroke-width="3"/><rect x="58" y="198" width="116" height="14" rx="4" fill="#4A4F57" stroke="${INK}" stroke-width="2"/><path id="loaf" d="" fill="#EBD9A8" stroke="${INK}" stroke-width="2.5"/></g><rect x="60" y="76" width="112" height="7" rx="3.5" fill="#8C959D" stroke="${INK}" stroke-width="2"/></svg>`;
-    const loaf = p => $('loaf').setAttribute('d', `M64 200q0 ${(-(10 + p * 14)).toFixed(1)} 52 ${(-(12 + p * 16)).toFixed(1)}t52 ${(12 + p * 16).toFixed(1)}z`);
+       <g id="tray" opacity="0"><line x1="40" y1="212" x2="192" y2="212" stroke="#9AA5AF" stroke-width="3"/><rect x="${cookies ? 50 : 58}" y="${cookies ? 204 : 198}" width="${cookies ? 132 : 116}" height="${cookies ? 8 : 14}" rx="4" fill="#4A4F57" stroke="${INK}" stroke-width="2"/>` +
+      (cookies ? [78, 116, 154].map((x, i) => `<ellipse id="ck${i}" cx="${x}" cy="199" rx="11" ry="8" fill="#E3C58A" stroke="${INK}" stroke-width="2.5"/>`).join('') : `<path id="loaf" d="" fill="#EBD9A8" stroke="${INK}" stroke-width="2.5"/>`) +
+      `</g><rect x="60" y="76" width="112" height="7" rx="3.5" fill="#8C959D" stroke="${INK}" stroke-width="2"/></svg>`;
+    const loaf = p => { if ($('loaf')) $('loaf').setAttribute('d', `M64 200q0 ${(-(10 + p * 14)).toFixed(1)} 52 ${(-(12 + p * 16)).toFixed(1)}t52 ${(12 + p * 16).toFixed(1)}z`); };
     loaf(0);
     step = p => { $('tray').setAttribute('opacity', '1'); $('temp').textContent = st.temp || 'ON'; $('glow').setAttribute('opacity', (.25 + .2 * Math.sin(p * Math.PI)).toFixed(2));
-      loaf(Math.min(1, p * 1.4)); $('loaf').setAttribute('fill', mixColor('#EBD9A8', '#D69A3C', p)); };
+      if (cookies) for (let i = 0; i < 3; i++) { const c = $('ck' + i), e = Math.min(1, p * 1.5); c.setAttribute('rx', (11 + e * 6).toFixed(1)); c.setAttribute('ry', (8 - e * 2.5).toFixed(1)); c.setAttribute('cy', (199 + e * 1.5).toFixed(1)); c.setAttribute('fill', mixColor('#E3C58A', '#C98E45', p)); }
+      else { loaf(Math.min(1, p * 1.4)); $('loaf').setAttribute('fill', mixColor('#EBD9A8', '#D69A3C', p)); } };
   }
   if (t0 !== null) setClock('ck', CK[0], CK[1], t0);
-  DBG.scene = scene; DBG.start = scene === 'oven' ? 'swipe' : 'button'; DBG.ms = secs * 1000; DBG.hasAsk = !!(q && q.ask);
+  DBG.scene = scene; DBG.start = scene === 'oven' ? 'swipe' : 'button'; DBG.ms = secs * 1000 * SPEED; DBG.hasAsk = !!(q && q.ask);
   const begin = () => {
     setControls(''); say(st.during || 'Waiting...'); if (scene === 'pan') Snd.sizzle(secs);
     tween(secs * 1000, p => { step(p); if (t0 !== null) setClock('ck', CK[0], CK[1], t0 + p * mins); }, () => {
@@ -970,13 +1106,14 @@ function fryPancakes(st){
 }
 
 RENDER.pick = function(st){
-  const N = st.n || 2, color = st.color || '#C2542F';
+  const N = st.n || 2, color = st.color || '#C2542F', look = st.look || 'leaf', things = st.things || 'bay leaves';
+  const tint = { leaf: '#5E8B3A', beef: '#7B4A2D', shrimp: '#F2907A' }[look] || '#5E8B3A';
   setCard(st.card || `Take out ${N}.`, st.note || 'Tap each one.');
-  const spots = [[124, 124, -20], [196, 176, 30], [176, 110, 70], [128, 186, 10]];
-  $('stage').innerHTML = svgOpen('YMid') + vesselTop('pot') + `<circle cx="160" cy="150" r="104" fill="${color}"/>` +
-    Array.from({ length: N }, (_, i) => `<g class="leaf" data-i="${i}" transform="translate(${spots[i % 4][0]} ${spots[i % 4][1]}) rotate(${spots[i % 4][2]}) scale(2)" style="cursor:pointer"><circle r="16" fill="transparent"/>${itemArt('leaf', '#5E8B3A')}</g>`).join('') + '</svg>';
-  let left = N; say(`Tap the ${N} bay leaves to lift them out.`); DBG.n = N;
-  $('stage').querySelectorAll('.leaf').forEach(g => g.onclick = () => { g.remove(); left--; Snd.pop(); buzz(12); if (left <= 0) finish(st, 'All out.'); else say(`${left} more.`); });
+  const spots = [[124, 124, -20], [196, 176, 30], [180, 108, 70], [126, 188, 10], [212, 136, -40], [152, 154, 50]];
+  $('stage').innerHTML = svgOpen('YMid') + vesselTop(st.vessel || 'pot') + `<circle cx="160" cy="150" r="104" fill="${color}"/>` +
+    Array.from({ length: Math.min(N, 6) }, (_, i) => `<g class="lift" transform="translate(${spots[i][0]} ${spots[i][1]}) rotate(${spots[i][2]}) scale(2)" style="cursor:pointer"><circle r="16" fill="transparent"/>${itemArt(look, tint)}</g>`).join('') + '</svg>';
+  let left = Math.min(N, 6); say(`Tap the ${left} ${things} to lift them out.`); DBG.n = left;
+  $('stage').querySelectorAll('.lift').forEach(g => g.onclick = () => { g.remove(); left--; Snd.pop(); buzz(12); if (left <= 0) finish(st, 'All out.'); else say(`${left} more.`); });
 };
 
 RENDER.blend = function(st){
@@ -985,7 +1122,7 @@ RENDER.blend = function(st){
   $('stage').innerHTML = svgOpen('YMid') + vesselTop('pot') + `<circle id="soup" cx="160" cy="150" r="104" fill="${color}"/><g id="bits">` +
     CHUNK_SPOTS.map(([x, y]) => `<rect x="${x - 7}" y="${y - 7}" width="14" height="13" rx="3" fill="${chunk}"/>`).join('') + `</g>` +
     `<g id="wand" transform="translate(160 150)"><circle r="24" fill="#DCE9EC" stroke="${INK}" stroke-width="3"/><path d="M-14 0h28M0-14v28" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><circle r="6" fill="${INK}"/></g></svg>`;
-  const svg = $('stage').querySelector('svg'), stage = $('stage'); let held = 0, down = false, done = false, lastT = 0, spin = 0; const NEED = 2600;
+  const svg = $('stage').querySelector('svg'), stage = $('stage'); let held = 0, down = false, done = false, lastT = 0, spin = 0; const NEED = 2600 * SPEED;
   say('Press and hold to blend.'); DBG.hold = NEED;
   const move = e => { const p = svgPoint(svg, e), d = Math.hypot(p.x - 160, p.y - 150), k = d > 78 ? 78 / d : 1; $('wand').dataset.x = (160 + (p.x - 160) * k).toFixed(1); $('wand').dataset.y = (150 + (p.y - 150) * k).toFixed(1); };
   stage.onpointerdown = e => { if (done) return; down = true; lastT = performance.now(); move(e); Snd.wake(); Snd.noise(3, 240, 0.08); };
@@ -1004,7 +1141,7 @@ RENDER.blend = function(st){
 
 RENDER.ask = function(st){
   const q = st[S.player];
-  setCard(st.card || '', st.note || '');
+  setCard(q.card || st.card || '', st.note || '');
   const t0 = st.clock ? parseClock(st.clock) : null;
   $('stage').innerHTML = svgOpen('YMid') + (t0 !== null ? clockFace(160, 140, 96, 'ck') + `<text id="clockRead" x="160" y="270" font-size="22" text-anchor="middle" fill="${INK}"></text>` : showArt(q.show)) + '</svg>';
   if (t0 !== null) setClock('ck', 160, 140, t0);
@@ -1044,7 +1181,11 @@ RENDER.done = function(){
   const steam = '<g fill="none" stroke="#9FB4B8" stroke-width="3" stroke-linecap="round"><path class="steam" d="M134 150q-6-9 0-18"/><path class="steam b" d="M160 142q-6-9 0-18"/><path class="steam c" d="M186 150q-6-9 0-18"/></g>';
   let dish;
   if (R.dish === 'pancakes') dish = plateArt([{ look: 'pancake' }, { look: 'pancake' }, { look: 'pancake' }, { look: 'butter' }]);
-  else if (R.dish === 'soup') dish = `<ellipse cx="160" cy="244" rx="112" ry="14" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M76 190q0 54 84 54t84-54z" class="f-acc2" stroke="${INK}" stroke-width="3"/><ellipse cx="160" cy="190" rx="84" ry="16" fill="#E8855A" stroke="${INK}" stroke-width="3"/><path d="M128 190q16-10 32 0t32 0" fill="none" stroke="#FFFDF4" stroke-width="4" stroke-linecap="round"/>`;
+  else if (R.dish === 'soup') dish = `<ellipse cx="160" cy="244" rx="112" ry="14" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M76 190q0 54 84 54t84-54z" class="f-acc2" stroke="${INK}" stroke-width="3"/><ellipse cx="160" cy="190" rx="84" ry="16" fill="${R.dishColor || '#E8855A'}" stroke="${INK}" stroke-width="3"/>` +
+    (R.dishChunks ? [[120, 188], [148, 194], [176, 186], [200, 192], [160, 182]].map(([x, y], i) => `<rect x="${x - 7}" y="${y - 5}" width="14" height="9" rx="3" fill="${R.dishChunks[i % R.dishChunks.length]}" stroke="${INK}" stroke-width="1.5"/>`).join('') : `<path d="M128 190q16-10 32 0t32 0" fill="none" stroke="#FFFDF4" stroke-width="4" stroke-linecap="round"/>`);
+  else if (R.dish === 'cookies') dish = plateArt([]) + [[118, 222, 30], [200, 222, 30], [160, 210, 30], [136, 196, 28], [186, 196, 28]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .36}" fill="#C98E45" stroke="${INK}" stroke-width="2.5"/><g fill="#4A2C1A"><circle cx="${x - 11}" cy="${y - 2}" r="3"/><circle cx="${x + 9}" cy="${y}" r="3"/><circle cx="${x - 1}" cy="${y - 5}" r="2.5"/></g>`).join('');
+  else if (R.dish === 'pasta') dish = plateArt([]) + `<ellipse cx="160" cy="212" rx="74" ry="24" fill="#F1E3B8" stroke="${INK}" stroke-width="3"/><path d="M100 212q20-16 40 0t40 0t40 0M108 222q18-12 36 0t36 0t32 0M112 202q16-10 32 0t32 0t30 0" fill="none" stroke="#D9C48C" stroke-width="3.5" stroke-linecap="round"/>` +
+    [[128, 204, 0], [166, 198, 40], [198, 208, -30]].map(([x, y, a]) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(1.3)">${itemArt('shrimp', '#F2907A')}</g>`).join('');
   else dish = plateArt(run.layers && run.layers.length ? run.layers : [{ look: 'bread-bottom' }, { look: 'steak-slices' }, { look: 'bread-top' }]);
   $('stage').innerHTML = svgOpen('YMid', '30 110 260 160') + dish + steam + '</svg>';
   saved = Store.load();

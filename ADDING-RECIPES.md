@@ -25,13 +25,13 @@ The quickest way to make a new recipe file is to give Claude a photo of the card
     "flour": { "short": "Flour", "name": "all-purpose flour", "look": "bag", "color": "#F6F0E0", "card": "1¼ cups all-purpose flour" }
   },
   "decoys": ["pepper"],
-  "steps": [ { "do": "gather" }, { "do": "measure", "what": "flour", "amount": "1 1/4 cups", "tools": ["1/4 cup"], "gabe": { "start": 2 } } ]
+  "steps": [ { "do": "gather" }, { "do": "measure", "what": "flour", "amount": "1 1/4 cups" } ]
 }
 ```
 
-- `dish` is the picture at the end: `pancakes`, `soup` or `sandwich`.
-- Ingredient `look` is one of: `bag`, `jar`, `can`, `carton`, `stick`, `egg`, `onion`, `leaf`, `steak`, `lemon`, `bottle`.
-- `decoys` are extra things on the shelf that are not on the card: `pepper`, `lemon`, `sugar`, `milk`, `rice`, `honey`, `ketchup`, `cinnamon`. Up to 9 shelf items show as big tiles, 10 or more as small tiles.
+- `dish` is the picture at the end: `pancakes`, `soup`, `sandwich`, `cookies` or `pasta`. A `soup` can take a `dishColor`, and `dishChunks` (a list of colours) to make it a stew.
+- Ingredient `look` is one of: `bag`, `jar`, `can`, `carton`, `box`, `stick`, `egg`, `onion`, `garlic`, `carrot`, `potato`, `leaf`, `steak`, `meat`, `shrimp`, `cheese`, `lemon`, `bottle`.
+- `decoys` are extra things on the shelf that are not on the card: `pepper`, `lemon`, `sugar`, `milk`, `rice`, `honey`, `ketchup`, `cinnamon`. Up to 9 shelf items show as big tiles, 10 to 12 as small tiles, and 13 to 16 as smaller ones.
 - Any step can have `"card"` (the big line), `"note"` (the small line) and `"after"` (what it says when the step is finished).
 
 ## The kinds of step
@@ -39,17 +39,18 @@ The quickest way to make a new recipe file is to give Claude a photo of the card
 | `do` | What the child does | What to fill in |
 |---|---|---|
 | `gather` | Taps every ingredient on the shelf | nothing |
-| `measure` | Scoops without seeing a total, then checks in the jug | `what`, `amount`, `tools`, `gabe` |
+| `measure` | Scoops without seeing a total, then checks in the jug | `what`, `amount` (the game picks the scoop), optional `tools` and `gabe` to pin them |
 | `count` | Adds whole things (eggs, bay leaves), then checks | `what`, `n`, and the ingredient needs `one` and `many` |
-| `stir` | Draws circles | `vessel` (`bowl`, `pan`, `pot`), `from` (colours before), `to` (colour after), `turns`, optional `chunks` colour, optional `"shape": "dough"` |
+| `stir` | Draws circles | `vessel` (`bowl`, `pan`, `pot`), `from` (colours before), `to` (colour after), `turns`, optional `chunks` colour with `chunksTo` (the colour they turn), optional `noodles` colour, optional `"shape": "dough"` |
 | `pour` | Swipes down | `color`, `from` and `to` (labels), `target` (`bowl`, `pan`, `pot`, `strainer`) |
-| `chop` | Swipes down to cut | `item` (`onion`, `steak`), `cuts` |
+| `chop` | Swipes down to cut | `item` (`onion`, `garlic`, `carrot`, `potato`, `steak`), `cuts` |
 | `fold` | Swipes up | `n` |
-| `poke` | Taps the dough | `n` |
-| `sprinkle` | Swipes across | `n` |
-| `wait` | Watches a short time-lapse | `scene` (`rise`, `oven`, `pan`, `slowcooker`), `seconds` (10 at most), optional `clock` and `minutes`, `go` (button label), `during`, optional question |
+| `poke` | Taps the dough, or with `"look": "cookies"` drops spoonfuls on a baking sheet | `n` |
+| `sprinkle` | Swipes across | `n`, optional `over` (`pot`, `pan`, `bowl`) with `color`, optional `"pepper": true` |
+| `squeeze` | Taps a lemon | `n`, `color` |
+| `wait` | Watches a short time-lapse | `scene` (`rise`, `oven`, `pan`, `slowcooker`, `pressure`, `rack`), `seconds` (10 at most), optional `clock` and `minutes`, `go` (button label), `during`, optional question. An `oven` can bake `"food": "cookies"`. A `pan` can be a `"vessel": "pot"` and can `melt`, `puddle` or `boil` |
 | `fry` | Cooks and flips | `item` (`pancake` with `count` and `pour`, or `steak` with `salt`) |
-| `pick` | Taps things to lift them out | `n`, `color` |
+| `pick` | Taps things to lift them out | `n`, `color`, `look` (`leaf`, `beef`, `shrimp`), `things` (the word for them), optional `vessel` |
 | `blend` | Presses and holds | `color`, `to`, `chunks` |
 | `ask` | Answers a question | `lily` and `gabe` (see below) |
 | `build` | Taps layers in order | `layers`, each with `id`, `name`, `look` (`bread-bottom`, `steak-slices`, `bread-top`, `pancake`, `butter`) |
@@ -58,16 +59,16 @@ The finished-dish screen is added automatically.
 
 ## Measuring
 
-- `amount` is what the card says, typed plainly: `"1 1/4 cups"`, `"3 tbsp"`, `"1/2 tsp"`. A made-up unit also works: `"1 1/2 cans"` with `"tools": ["1/2 can"]`.
-- `tools` are the only clean scoops. This is where the math comes from.
-  - One scoop: `"2 cups"` with `["1/4 cup"]` means 8 scoops.
-  - Two scoops: `"1 1/4 cups"` with `["1 cup", "1/4 cup"]` means she has to combine them.
-  - A different unit: `"3 tbsp"` with `["1 tsp"]`. The game puts up a Kitchen Fact note (1 tablespoon = 3 teaspoons) by itself.
-- `gabe` sets up the easier version. His card shows whole scoops, and `start` is how many are already in the bowl.
-  - `start` below the target: "How many more?"
-  - `start` above the target: "Oops, too many went in."
-  - `start` 0: plain counting.
-  - With two scoops, name his with `"tool": "1/4 cup"`.
+- `amount` is what the card says, typed plainly: `"1 1/4 cups"`, `"3 tbsp"`, `"1/2 tsp"`, `"1 1/2 lbs"`, `"10 ounces"`, `"600 g"`. A made-up unit also works: `"1 1/2 cans"`.
+- That is all a measuring step needs. The game picks the clean scoop itself, and picks a different one the next time the recipe is played.
+  - It only offers scoops that divide the amount evenly. 1½ cups can get the ½ or the ¼ cup, never the ⅓.
+  - It keeps the count between 2 and 8 scoops.
+  - Sometimes it offers two scoops to combine (1 cup and ¼ cup for 1¼ cups).
+  - Now and then it offers a different unit (teaspoons for tablespoons, or tablespoons for ½ cup) and puts up a Kitchen Fact note by itself.
+  - Pounds, ounces, grams and cans get halves, quarters or round numbers (600 g in 100s, 200s or 300s).
+- In the easier mode the card shows whole scoops, and the number already in the bowl changes each play: some already in (how many more?), too many (how many come out?), or none (count them in).
+- To pin a problem, add `"tools"`: `"tools": ["1/4 cup"]`, or two to combine: `"tools": ["1 cup", "1/4 cup"]`. To pin the easier mode, add `"gabe": { "tool": "1/4 cup", "start": 2 }`.
+- A measuring step can have its own `"card"` line when the automatic one reads oddly.
 
 ## Questions
 
@@ -78,6 +79,7 @@ The finished-dish screen is added automatically.
 ```
 
 - `nudge` is what the game says after a wrong tap.
+- A question can carry its own `card` line, so each child can see a different one.
 - `show` draws things to count: `look` is `pancake` or `cup`, `groups` is how many in each group.
 - A `wait` step can carry the same `lily` and `gabe` questions. They are asked before the timer starts.
 - For clock questions, give the step a `"clock": "5:40"` and add `"readClock": true` to the question. The question should not say the time. After one wrong tap a Clock hint button appears and tells her what the clock says.
