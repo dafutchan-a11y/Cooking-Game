@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Sous Chef</title>
+<meta name="claude:search" content="Sous Chef is a calm cooking and math game for children on a phone. A child picks a chef, follows a recipe card, scoops ingredients into a bowl without seeing a running total, checks the amount in a measuring jug, then stirs, folds, bakes and sears with simple finger gestures. One chef works with fractions and the other with adding and taking away. A kids kitchen game with a tiled wall, a wooden counter and a ruled recipe card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Grandstander:wght@600;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* One visual world: a tiled kitchen wall, a butcher-block counter, a ruled index card. Single theme by choice. */
+:root{
+  color-scheme:light;
+  --wall:#EAF1F1; --grout:#D5E0E1; --ink:#2B2926; --soft:#6A645C;
+  --wood:#DDB886; --wood-dark:#B88E5C; --card:#FFFEFA; --rule:#BFD3E8; --rule-red:#E79A9A;
+  --accent:#A77BD0; --accent-2:#F7C4D8; --accent-ink:#4E2F74; --on-accent:#FFFFFF;
+  --display:"Grandstander","Trebuchet MS",system-ui,sans-serif;
+  --body:"Atkinson Hyperlegible","Verdana",system-ui,sans-serif;
+  --hand:"Patrick Hand","Comic Sans MS","Segoe Print",cursive;
+}
+body.gabe{ --accent:#4F9A3A; --accent-2:#F8CF52; --accent-ink:#2A5A1B; }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--body);color:var(--ink);background-color:var(--wall);
+  background-image:linear-gradient(var(--grout) 2px,transparent 2px),linear-gradient(90deg,var(--grout) 2px,transparent 2px);
+  background-size:56px 56px;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
+#app{height:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+</style>
+</head>
+<body class="lily">
+<main id="app">
+
+<style>
+#home{padding:22px 18px 18px;gap:16px;overflow-y:auto}
+.brand{font-family:var(--display);font-weight:800;font-size:44px;line-height:1;margin:0;letter-spacing:-.5px}
+.brand span{display:inline-block;background:var(--accent);color:var(--on-accent);padding:2px 12px 6px;border-radius:14px;transform:rotate(-3deg)}
+.tag{margin:0;color:var(--soft);font-size:17px}
+.chefs{display:flex;gap:12px}
+.chef{flex:1;border:3px solid var(--ink);background:var(--card);border-radius:18px;padding:12px 10px;font-family:var(--display);font-weight:800;font-size:24px;display:flex;align-items:center;justify-content:center;gap:10px}
+.chef svg{width:38px;height:38px}
+.chef[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.boxhead{font-family:var(--display);font-weight:600;font-size:22px;margin:6px 0 0}
+.rcard{background:var(--card);border-radius:6px;box-shadow:0 2px 0 rgba(0,0,0,.12),0 10px 22px rgba(60,50,30,.12);padding:0 16px 16px;position:relative}
+.rcard::before{content:"";position:absolute;top:-10px;left:50%;width:78px;height:22px;margin-left:-39px;background:var(--accent-2);opacity:.85;transform:rotate(-2deg)}
+.rcard h2{font-family:var(--hand);font-weight:400;font-size:27px;line-height:30px;margin:0 -16px;padding:16px 16px 6px;border-bottom:2px solid var(--rule-red);text-wrap:balance}
+.rcard p{font-family:var(--hand);font-size:21px;line-height:32px;margin:0 -16px;padding:0 16px;border-bottom:1px solid var(--rule)}
+.sample{display:inline-block;font-family:var(--body);font-size:13px;font-weight:700;border:2px solid var(--ink);border-radius:99px;padding:1px 9px;line-height:1.4;vertical-align:middle}
+.go{margin-top:12px;width:100%;border:3px solid var(--ink);border-radius:16px;background:var(--accent);color:var(--on-accent);font-family:var(--display);font-weight:800;font-size:24px;padding:12px}
+.slot{border:3px dashed var(--soft);border-radius:10px;padding:14px;color:var(--soft);font-size:16px;background:rgba(255,255,255,.55)}
+.foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mini{border:2px solid var(--ink);background:var(--card);border-radius:99px;padding:8px 14px;font-weight:700;font-size:15px}
+</style>
+<section id="home" class="screen">
+  <h1 class="brand">Sous <span>Chef</span></h1>
+  <p class="tag">Read the card. Measure it right. Cook it up.</p>
+  <div class="chefs" role="group" aria-label="Who is cooking?">
+    <button class="chef" id="pLily" aria-pressed="true"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 20a8 8 0 0 1 6-13 8 8 0 0 1 12 0 8 8 0 0 1 6 13v4H8z" fill="#fff" stroke="#2B2926" stroke-width="2.5"/><rect x="8" y="24" width="24" height="9" rx="2" fill="#fff" stroke="#2B2926" stroke-width="2.5"/></svg>Lily</button>
+    <button class="chef" id="pGabe" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 20a8 8 0 0 1 6-13 8 8 0 0 1 12 0 8 8 0 0 1 6 13v4H8z" fill="#fff" stroke="#2B2926" stroke-width="2.5"/><rect x="8" y="24" width="24" height="9" rx="2" fill="#fff" stroke="#2B2926" stroke-width="2.5"/></svg>Gabe</button>
+  </div>
+  <h2 class="boxhead" id="boxhead">Lily's recipe box</h2>
+  <div class="rcard">
+    <h2>Steak Sandwich on Focaccia</h2>
+    <p><span class="sample">Sample recipe</span></p>
+    <p id="made">Not made yet.</p>
+    <button class="go" id="start">Start cooking</button>
+  </div>
+  <div class="slot">Mom's recipe cards go here next.</div>
+  <div class="foot">
+    <button class="mini" id="btnSound" aria-pressed="true">Sound: on</button>
+    <button class="mini" id="btnReal">See the whole recipe</button>
+  </div>
+</section>
+
+<style>
+#play{padding:10px 14px 0}
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.bar .mini{padding:6px 12px;font-size:14px}
+#dots{flex:1;display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}
+#dots i{width:9px;height:9px;border-radius:50%;border:2px solid var(--ink);background:var(--card)}
+#dots i.on{background:var(--accent)}
+#dots i.now{background:var(--ink)}
+.card{background:var(--card);border-radius:5px;box-shadow:0 2px 0 rgba(0,0,0,.12),0 8px 18px rgba(60,50,30,.12);padding:0 14px 6px;
+  background-image:linear-gradient(var(--rule-red) 2px,transparent 2px),repeating-linear-gradient(transparent 0 29px,var(--rule) 29px 30px);background-position:0 26px,0 28px;background-repeat:no-repeat,repeat-y}
+#cardStep{font-size:13px;font-weight:700;line-height:26px;height:26px;color:var(--soft);text-transform:uppercase;letter-spacing:.6px}
+#cardText{font-family:var(--hand);font-size:27px;line-height:30px;min-height:30px}
+#cardNote{font-family:var(--hand);font-size:21px;line-height:30px;min-height:30px;color:var(--accent-ink)}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;touch-action:none;position:relative;margin:0 -14px;padding:0 14px}
+.stage svg.scene{flex:1;min-height:0;width:100%;overflow:visible;display:block}
+.stage text{font-family:var(--display);font-weight:800}
+.f-acc{fill:var(--accent)} .f-acc2{fill:var(--accent-2)} .s-ink{stroke:var(--ink)} .f-ink{fill:var(--ink)}
+.lower{background:var(--wood);margin:0 -14px;padding:6px 14px 14px;display:flex;flex-direction:column;gap:8px;border-top:0}
+#tally{min-height:34px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+#tally svg{height:30px}
+#says{min-height:44px;font-size:18px;line-height:22px;font-weight:700;display:flex;align-items:center}
+#controls{display:flex;gap:8px;align-items:stretch}
+.btn{flex:1;border:3px solid var(--ink);border-radius:16px;background:var(--card);font-family:var(--display);font-weight:800;font-size:19px;padding:12px 6px;min-height:58px;line-height:1.1}
+.btn.big{flex:1.5;background:var(--accent);color:var(--on-accent)}
+.btn.next{background:var(--ink);color:#fff}
+.btn:disabled{opacity:.45}
+.btn.wob,.tile.wob{animation:wob .4s}
+@keyframes wob{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#hint{background:var(--card);border:3px solid var(--ink);border-radius:14px;padding:8px 10px;font-size:16px;font-weight:700}
+#hint svg{display:block;width:100%;height:46px;margin-top:6px}
+.pantry{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 0;align-content:center}
+.tile{border:3px solid var(--ink);border-radius:14px;background:var(--card);padding:6px 4px 8px;font-weight:700;font-size:15px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tile svg{width:52px;height:52px}
+.tile.got{background:var(--accent-2)}
+.tile.got::after{content:"on the counter";font-size:11px;font-weight:700}
+.q{display:flex;gap:8px;width:100%}
+.steam{animation:steam 2.4s ease-in-out infinite}
+.steam.b{animation-delay:.8s}.steam.c{animation-delay:1.6s}
+@keyframes steam{0%{opacity:0;transform:translateY(8px)}40%{opacity:.55}100%{opacity:0;transform:translateY(-14px)}}
+.drop{animation:drop .45s ease-out}
+@keyframes drop{from{transform:translateY(-46px);opacity:.4}to{transform:none;opacity:1}}
+</style>
+<section id="play" class="screen" hidden>
+  <div class="bar"><button class="mini" id="btnHome">Recipe box</button><div id="dots" aria-hidden="true"></div></div>
+  <div class="card"><div id="cardStep"></div><div id="cardText"></div><div id="cardNote"></div></div>
+  <div class="stage" id="stage"></div>
+  <div class="lower">
+    <div id="tally" hidden></div>
+    <div id="hint" hidden></div>
+    <div id="says" aria-live="polite"></div>
+    <div id="controls"></div>
+  </div>
+</section>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(43,41,38,.55);display:flex;align-items:center;justify-content:center;padding:18px;z-index:5}
+#sheet .rcard{max-width:420px;width:100%;max-height:100%;overflow-y:auto}
+#sheet .rcard p{font-size:19px;line-height:28px}
+</style>
+<div id="sheet" hidden>
+  <div class="rcard" role="dialog" aria-label="The whole recipe">
+    <h2>Steak Sandwich on Focaccia</h2>
+    <p><span class="sample">Sample recipe, not kitchen tested</span></p>
+    <p>2 cups flour</p><p>1½ teaspoons salt</p><p>1 teaspoon yeast</p><p>1 cup warm water</p><p>2 tablespoons olive oil</p><p>1 steak, salt only</p>
+    <p>Stir it all together. Fold the dough 4 times.</p>
+    <p>Cover and let it rise for 1 hour.</p>
+    <p>Press into an oiled pan. Poke dimples. Sprinkle salt.</p>
+    <p>Bake at 450 for 20 minutes.</p>
+    <p>Salt the steak. Sear 3 minutes each side.</p>
+    <p>Slice it and build the sandwich.</p>
+    <button class="go" id="sheetClose">Close</button>
+  </div>
+</div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KEY = 'sous-chef-v1', RID = 'steak-sandwich';
+const INK = '#2B2926';
+
+/* ---------- saved data (per browser, optional) ---------- */
+const Store = {
+  load(){ try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } },
+  save(d){ try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+};
+let saved = Store.load();
+const S = { player: saved.player === 'gabe' ? 'gabe' : 'lily', screen: 'home', step: 0 };
+
+/* ---------- recipe data ---------- */
+/* Amounts are whole numbers of twelfths so quarters and thirds stay exact. */
+const CUP  = { one: 'cup', many: 'cups', per: 12 };
+const TSP  = { one: 'teaspoon', many: 'teaspoons', per: 12 };
+const TBSP = { one: 'tablespoon', many: 'tablespoons', per: 36 };
+const M = {
+  flour: { name: 'flour', label: 'FLOUR', kind: 'bag', color: '#F6F0E0', unit: CUP, target: 24, card: '2 cups flour',
+           tool: { n: 3, label: '¼ cup', word: 'scoop', kid: 'small scoop' }, gabeStart: 5 },
+  salt:  { name: 'salt', label: 'SALT', kind: 'jar', color: '#E9E6DF', unit: TSP, target: 18, card: '1½ teaspoons salt',
+           tool: { n: 6, label: '½ teaspoon', word: 'spoon', kid: 'little spoon' }, gabeStart: 0 },
+  yeast: { name: 'yeast', label: 'YEAST', kind: 'jar', color: '#CDB48A', unit: TSP, target: 12, card: '1 teaspoon yeast',
+           tool: { n: 3, label: '¼ teaspoon', word: 'spoon', kid: 'tiny spoon' }, gabeStart: 6 },
+  water: { name: 'warm water', label: 'WATER', kind: 'jar', color: '#A9D6EE', unit: CUP, target: 12, card: '1 cup warm water',
+           tool: { n: 4, label: '⅓ cup', word: 'scoop', kid: 'scoop' }, gabeStart: 1 },
+  oil:   { name: 'olive oil', label: 'OIL', kind: 'jar', color: '#E2C24A', unit: TBSP, target: 72, card: '2 tablespoons olive oil',
+           tool: { n: 12, label: '1 teaspoon', word: 'spoon', kid: 'teaspoon', unit: TSP }, gabeStart: 9 }
+};
+const PANTRY = [
+  { id: 'sugar', name: 'Sugar', kind: 'bag', color: '#FFFFFF', need: false },
+  { id: 'flour', name: 'Flour', kind: 'bag', color: '#F6F0E0', need: true },
+  { id: 'lemon', name: 'Lemon', kind: 'lemon', color: '#F3D34A', need: false },
+  { id: 'oil', name: 'Olive oil', kind: 'jar', color: '#E2C24A', need: true },
+  { id: 'steak', name: 'Steak', kind: 'steak', color: '#C4423F', need: true },
+  { id: 'pepper', name: 'Pepper', kind: 'jar', color: '#4A4440', need: false },
+  { id: 'yeast', name: 'Yeast', kind: 'jar', color: '#CDB48A', need: true },
+  { id: 'water', name: 'Water', kind: 'jar', color: '#A9D6EE', need: true },
+  { id: 'salt', name: 'Salt', kind: 'jar', color: '#E9E6DF', need: true }
+];
+const STEPS = [
+  { t: 'gather' },
+  { t: 'measure', k: 'flour' }, { t: 'measure', k: 'salt' }, { t: 'measure', k: 'yeast' },
+  { t: 'measure', k: 'water' }, { t: 'measure', k: 'oil' },
+  { t: 'mix' }, { t: 'fold' }, { t: 'rise' }, { t: 'dimple' }, { t: 'sprinkle' },
+  { t: 'bake' }, { t: 'sear' }, { t: 'slice' }, { t: 'build' }, { t: 'done' }
+];
+
+/* ---------- number words ---------- */
+function gcd(a, b){ return b ? gcd(b, a % b) : a; }
+function frac(n, den){
+  const g = gcd(n, den) || 1; n /= g; den /= g;
+  const w = Math.floor(n / den), r = n - w * den;
+  const G = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/3': '⅓', '2/3': '⅔' };
+  const f = r ? (G[r + '/' + den] || (w ? ' ' : '') + r + '/' + den) : '';
+  return ((w ? String(w) : '') + f) || '0';
+}
+function amount(n, unit){ return frac(n, unit.per) + ' ' + (n > 0 && n <= unit.per ? unit.one : unit.many); }
+function pl(n, word){ return n === 1 ? word : word + 's'; }
+
+/* ---------- sound and buzz (always optional) ---------- */
+const Snd = {
+  ctx: null, on: saved.sound !== false, siz: null,
+  wake(){ if (!this.on || this.ctx) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} },
+  noise(dur, freq, vol){
+    if (!this.on || !this.ctx) return null;
+    try {
+      const c = this.ctx, len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol;
+      g.gain.setValueAtTime(vol, c.currentTime); g.gain.linearRampToValueAtTime(0, c.currentTime + dur);
+      src.connect(f); f.connect(g); g.connect(c.destination); src.start(); return src;
+    } catch (e) { return null; }
+  },
+  tone(freq, dur, vol){
+    if (!this.on || !this.ctx) return;
+    try {
+      const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(vol, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+      o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + dur);
+    } catch (e) {}
+  },
+  scoop(){ this.noise(0.18, 1800, 0.12); },
+  pop(){ this.tone(300, 0.12, 0.15); },
+  ding(){ this.tone(1175, 0.9, 0.16); },
+  yes(){ this.tone(660, 0.18, 0.14); setTimeout(() => this.tone(880, 0.3, 0.14), 150); },
+  sizzle(sec){ this.noise(sec, 5200, 0.06); }
+};
+function buzz(ms){ try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+/* ---------- small animation helpers ---------- */
+const live = new Set();
+const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tween(ms, fn, done){
+  if (calm) ms = Math.min(ms, 1);
+  const t0 = performance.now(); let id;
+  const job = { stop(){ cancelAnimationFrame(id); live.delete(job); } };
+  const tick = now => {
+    const p = Math.min(1, (now - t0) / ms);
+    fn(p);
+    if (p < 1) id = requestAnimationFrame(tick); else { live.delete(job); if (done) done(); }
+  };
+  live.add(job); id = requestAnimationFrame(tick); return job;
+}
+function stopAll(){ for (const j of [...live]) j.stop(); clearTimers(); }
+const timers = new Set();
+function later(ms, fn){ const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); }
+function clearTimers(){ for (const id of timers) clearTimeout(id); timers.clear(); }
+function kf(frames, p){
+  let a = frames[0], b = frames[frames.length - 1];
+  for (let i = 0; i < frames.length - 1; i++) if (p >= frames[i].t && p <= frames[i + 1].t) { a = frames[i]; b = frames[i + 1]; break; }
+  const u = b.t === a.t ? 0 : (p - a.t) / (b.t - a.t), e = u * u * (3 - 2 * u), o = {};
+  for (const k in a) if (k !== 't') o[k] = a[k] + (b[k] - a[k]) * e;
+  return o;
+}
+function mixColor(a, b, p){
+  const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  const x = h(a), y = h(b);
+  return 'rgb(' + x.map((v, i) => Math.round(v + (y[i] - v) * p)).join(',') + ')';
+}
+function svgPoint(svg, e){
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+/* Directional swipes on the stage. dir is 'up', 'down' or 'side'. */
+let gesture = null;
+function onSwipe(dir, fn){ gesture = { dir, fn }; }
+(function(){
+  let s = null;
+  const st = $('stage');
+  st.addEventListener('pointerdown', e => { s = { x: e.clientX, y: e.clientY }; Snd.wake(); });
+  st.addEventListener('pointerup', e => {
+    if (!s || !gesture) { s = null; return; }
+    const dx = e.clientX - s.x, dy = e.clientY - s.y; s = null;
+    if (Math.hypot(dx, dy) < 28) return;
+    const d = Math.abs(dx) > Math.abs(dy) ? 'side' : (dy < 0 ? 'up' : 'down');
+    if (d === gesture.dir) gesture.fn();
+  });
+  st.addEventListener('pointercancel', () => { s = null; });
+})();
+
+/* ---------- drawing pieces ---------- */
+const SVG0 = '<svg class="scene" viewBox="0 0 320 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true">';
+const COUNTER = '<rect x="-600" y="250" width="1520" height="400" fill="#DDB886"/><rect x="-600" y="250" width="1520" height="5" fill="#B88E5C"/>';
+function container(kind, color, label){
+  if (kind === 'bag') return '<path d="M30 250V142q0-14 12-16h56q12 2 12 16v108z" fill="#EFE3C8" stroke="' + INK + '" stroke-width="3"/>' +
+    '<ellipse cx="70" cy="128" rx="38" ry="8" fill="' + color + '" stroke="' + INK + '" stroke-width="3"/>' +
+    '<rect x="42" y="172" width="56" height="26" rx="4" fill="#fff" stroke="' + INK + '" stroke-width="2"/><text x="70" y="191" font-size="14" text-anchor="middle" fill="' + INK + '">' + label + '</text>';
+  return '<rect x="36" y="136" width="68" height="114" rx="12" fill="#F4FAFB" stroke="' + INK + '" stroke-width="3"/>' +
+    '<path d="M38 172h64v66q0 10-10 10H48q-10 0-10-10z" fill="' + color + '"/>' +
+    '<ellipse cx="70" cy="138" rx="32" ry="6" fill="#DCE9EC" stroke="' + INK + '" stroke-width="3"/>' +
+    '<rect x="44" y="196" width="52" height="24" rx="4" fill="#fff" stroke="' + INK + '" stroke-width="2"/><text x="70" y="213" font-size="12" text-anchor="middle" fill="' + INK + '">' + label + '</text>';
+}
+function bowlSide(cx){
+  return '<path d="M' + (cx - 70) + ' 178q0 72 70 72t70-72z" class="f-acc2" stroke="' + INK + '" stroke-width="3"/>' +
+    '<path d="M' + (cx - 66) + ' 198q4 14 12 22h108q8-8 12-22z" class="f-acc" opacity=".85"/>' +
+    '<ellipse cx="' + cx + '" cy="178" rx="70" ry="9" fill="#5B5148" stroke="' + INK + '" stroke-width="3"/>';
+}
+function clockFace(cx, cy, r, id){
+  let ticks = '';
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, r1 = r - (i % 3 ? 5 : 9);
+    ticks += '<line x1="' + (cx + Math.sin(a) * r1).toFixed(1) + '" y1="' + (cy - Math.cos(a) * r1).toFixed(1) + '" x2="' + (cx + Math.sin(a) * (r - 2)).toFixed(1) + '" y2="' + (cy - Math.cos(a) * (r - 2)).toFixed(1) + '" stroke="' + INK + '" stroke-width="' + (i % 3 ? 1.5 : 3) + '"/>';
+  }
+  return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#fff" stroke="' + INK + '" stroke-width="3"/>' + ticks +
+    '<text x="' + cx + '" y="' + (cy - r + 20) + '" font-size="11" text-anchor="middle" fill="' + INK + '">12</text>' +
+    '<text x="' + cx + '" y="' + (cy + r - 11) + '" font-size="11" text-anchor="middle" fill="' + INK + '">6</text>' +
+    '<text x="' + (cx + r - 15) + '" y="' + (cy + 4) + '" font-size="11" text-anchor="middle" fill="' + INK + '">3</text>' +
+    '<text x="' + (cx - r + 15) + '" y="' + (cy + 4) + '" font-size="11" text-anchor="middle" fill="' + INK + '">9</text>' +
+    '<line id="' + id + 'h" x1="' + cx + '" y1="' + cy + '" x2="' + cx + '" y2="' + (cy - r * 0.5) + '" stroke="' + INK + '" stroke-width="4" stroke-linecap="round"/>' +
+    '<line id="' + id + 'm" x1="' + cx + '" y1="' + cy + '" x2="' + cx + '" y2="' + (cy - r * 0.78) + '" class="s-acc" stroke="#C0392B" stroke-width="3" stroke-linecap="round"/>' +
+    '<circle cx="' + cx + '" cy="' + cy + '" r="3" fill="' + INK + '"/>';
+}
+function setClock(id, cx, cy, minutes){
+  const h = $(id + 'h'), m = $(id + 'm'); if (!h || !m) return;
+  h.setAttribute('transform', 'rotate(' + ((minutes / 60) % 12) * 30 + ' ' + cx + ' ' + cy + ')');
+  m.setAttribute('transform', 'rotate(' + (minutes % 60) * 6 + ' ' + cx + ' ' + cy + ')');
+}
+function tallyMarks(n){
+  let s = '', x = 4;
+  for (let i = 0; i < n; i++) {
+    if (i % 5 === 4) { s += '<line x1="' + (x - 34) + '" y1="24" x2="' + (x - 2) + '" y2="6" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>'; x += 10; }
+    else { s += '<line x1="' + x + '" y1="4" x2="' + x + '" y2="26" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>'; x += 8; }
+  }
+  return '<svg viewBox="0 0 ' + Math.max(x + 2, 10) + ' 30" width="' + Math.max(x + 2, 10) + '" aria-hidden="true">' + s + '</svg>';
+}
+function tileIcon(p){
+  if (p.kind === 'bag') return '<svg viewBox="0 0 52 52"><path d="M12 48V20q0-6 6-7h16q6 1 6 7v28z" fill="#EFE3C8" stroke="' + INK + '" stroke-width="2.5"/><ellipse cx="26" cy="14" rx="13" ry="4" fill="' + p.color + '" stroke="' + INK + '" stroke-width="2.5"/></svg>';
+  if (p.kind === 'lemon') return '<svg viewBox="0 0 52 52"><ellipse cx="26" cy="28" rx="18" ry="13" fill="' + p.color + '" stroke="' + INK + '" stroke-width="2.5"/><path d="M42 24l5-3" stroke="' + INK + '" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  if (p.kind === 'steak') return '<svg viewBox="0 0 52 52"><path d="M8 26c0-12 12-16 22-14s16 9 14 18-12 14-23 12S8 36 8 26z" fill="' + p.color + '" stroke="#F1D9C7" stroke-width="4"/><path d="M8 26c0-12 12-16 22-14s16 9 14 18-12 14-23 12S8 36 8 26z" fill="none" stroke="' + INK + '" stroke-width="2"/></svg>';
+  return '<svg viewBox="0 0 52 52"><rect x="13" y="12" width="26" height="36" rx="6" fill="#F4FAFB" stroke="' + INK + '" stroke-width="2.5"/><path d="M15 24h22v18q0 4-4 4H19q-4 0-4-4z" fill="' + p.color + '"/><rect x="15" y="6" width="22" height="7" rx="2" fill="#8C8279" stroke="' + INK + '" stroke-width="2.5"/></svg>';
+}
+
+/* ---------- screen plumbing ---------- */
+function setCard(text, note){ $('cardText').textContent = text; $('cardNote').textContent = note || ''; }
+function say(t){ $('says').textContent = t || ''; }
+function setControls(html){ $('controls').innerHTML = html; }
+function nextButton(label){
+  setControls('<button class="btn next" id="next">' + (label || 'Next step') + '</button>');
+  $('next').onclick = () => go(S.step + 1);
+}
+function wobble(el){ el.classList.remove('wob'); void el.offsetWidth; el.classList.add('wob'); }
+function drawDots(){
+  $('dots').innerHTML = STEPS.slice(0, -1).map((s, i) => '<i class="' + (i < S.step ? 'on' : i === S.step ? 'now' : '') + '"></i>').join('');
+}
+function applyPlayer(){
+  document.body.className = S.player;
+  $('pLily').setAttribute('aria-pressed', S.player === 'lily');
+  $('pGabe').setAttribute('aria-pressed', S.player === 'gabe');
+  const name = S.player === 'lily' ? 'Lily' : 'Gabe';
+  $('boxhead').textContent = name + "'s recipe box";
+  const rec = (saved.made && saved.made[S.player] && saved.made[S.player][RID]) || null;
+  $('made').textContent = rec ? name + ' has made this ' + rec.count + ' ' + pl(rec.count, 'time') + '. Last time: ' + rec.last + '.' : 'Not made yet.';
+}
+function show(screen){
+  S.screen = screen;
+  $('home').hidden = screen !== 'home';
+  $('play').hidden = screen !== 'play';
+  if (screen === 'home') { stopAll(); gesture = null; applyPlayer(); }
+}
+function go(i){
+  stopAll(); gesture = null;
+  S.step = Math.max(0, Math.min(STEPS.length - 1, i));
+  const st = STEPS[S.step];
+  $('tally').hidden = true; $('hint').hidden = true; $('hint').innerHTML = '';
+  $('stage').onpointerdown = null; $('stage').onpointermove = null;
+  $('cardStep').textContent = st.t === 'done' ? 'All done' : 'Step ' + (S.step + 1) + ' of ' + (STEPS.length - 1);
+  drawDots(); say(''); setControls('');
+  RENDER[st.t](st);
+}
+
+/* ---------- steps ---------- */
+const RENDER = {};
+
+RENDER.gather = function(){
+  setCard('Flour, salt, yeast, warm water, olive oil, steak', 'Get out everything on the card.');
+  const got = new Set();
+  $('stage').innerHTML = '<div class="pantry">' + PANTRY.map(p => '<button class="tile" data-id="' + p.id + '">' + tileIcon(p) + p.name + '</button>').join('') + '</div>';
+  say('Tap what the card asks for.');
+  const need = PANTRY.filter(p => p.need).length;
+  $('stage').querySelectorAll('.tile').forEach(b => b.onclick = () => {
+    const p = PANTRY.find(x => x.id === b.dataset.id);
+    if (!p.need) { wobble(b); say(p.name + ' is not on the card.'); return; }
+    if (got.has(p.id)) return;
+    got.add(p.id); b.classList.add('got'); Snd.pop(); buzz(12);
+    if (got.size === need) { say('Everything is on the counter.'); Snd.yes(); nextButton('Start measuring'); }
+    else say(p.name + ' is out. ' + (need - got.size) + ' more to find.');
+  });
+};
+
+RENDER.measure = function(st){
+  const m = M[st.k], gabe = S.player === 'gabe', tool = m.tool;
+  const T = m.target / tool.n;                       // scoops the card needs
+  const start = gabe ? m.gabeStart : 0;
+  const ms = { inBowl: start, mine: 0, busy: false, hint: false };
+  const kidWord = n => pl(n, tool.kid);
+  if (gabe) {
+    setCard(T + ' ' + kidWord(T) + ' of ' + m.name,
+      start === 0 ? 'Count them in.' :
+      start < T ? start + ' ' + (start === 1 ? 'is' : 'are') + ' already in the bowl. How many more?' :
+                  'Oops! ' + start + ' went in. That is too many.');
+  } else {
+    setCard(m.card, 'The only clean ' + tool.word + ' is the ' + (tool.n === 12 ? tool.kid : tool.label) + '.');
+  }
+
+  function scene(){
+    $('stage').innerHTML = SVG0 + COUNTER +
+      '<g transform="translate(70 78)"><g id="scoop"><rect x="14" y="-9" width="34" height="6" rx="3" fill="#9AA5AF" stroke="' + INK + '" stroke-width="2"/>' +
+      '<ellipse id="heap" cx="0" cy="-9" rx="15" ry="8" fill="' + m.color + '" stroke="' + INK + '" stroke-width="2" opacity="0"/>' +
+      '<path d="M-17-9h34l-4 20q-13 8-26 0z" fill="#C3CCD4" stroke="' + INK + '" stroke-width="2.5"/></g></g>' +
+      '<g id="pour" opacity="0"><circle cx="232" cy="128" r="4" fill="' + m.color + '" stroke="' + INK + '"/><circle cx="240" cy="142" r="3.5" fill="' + m.color + '" stroke="' + INK + '"/><circle cx="234" cy="156" r="3" fill="' + m.color + '" stroke="' + INK + '"/></g>' +
+      container(m.kind, m.color, m.label) + bowlSide(235) +
+      '<text x="235" y="282" font-size="13" text-anchor="middle" fill="' + INK + '">' + (gabe ? 'bowl' : 'no peeking bowl') + '</text></svg>';
+  }
+  function controls(){
+    setControls('<button class="btn" id="back">Scoop out</button><button class="btn big" id="in">Scoop in' + (gabe ? '' : '<br><small>' + tool.label + '</small>') + '</button><button class="btn" id="check">Check</button>');
+    $('in').onclick = () => scoop(1);
+    $('back').onclick = () => scoop(-1);
+    $('check').onclick = check;
+    refresh();
+  }
+  function refresh(){
+    const t = $('tally'); t.hidden = false;
+    t.innerHTML = ms.mine === 0 ? '<span>No scoops yet.</span>' :
+      '<span>' + (ms.mine > 0 ? 'You scooped in' : 'You scooped out') + '</span>' + tallyMarks(Math.abs(ms.mine));
+    const b = $('back'); if (b) b.disabled = ms.inBowl <= 0;
+    const i = $('in'); if (i) i.disabled = ms.inBowl >= 24;
+  }
+  const IN = [{ t: 0, x: 0, y: 0, r: 0, h: 0, d: 0 }, { t: .22, x: 0, y: 44, r: -25, h: 0, d: 0 }, { t: .4, x: 0, y: 0, r: 0, h: 1, d: 0 }, { t: .7, x: 165, y: 14, r: 0, h: 1, d: 0 }, { t: .84, x: 165, y: 22, r: 105, h: 0, d: 1 }, { t: .94, x: 120, y: 6, r: 20, h: 0, d: 0 }, { t: 1, x: 0, y: 0, r: 0, h: 0, d: 0 }];
+  const OUT = [{ t: 0, x: 0, y: 0, r: 0, h: 0, d: 0 }, { t: .28, x: 165, y: 14, r: 0, h: 0, d: 0 }, { t: .44, x: 165, y: 56, r: -25, h: 0, d: 0 }, { t: .6, x: 165, y: 14, r: 0, h: 1, d: 0 }, { t: .84, x: 0, y: 0, r: 0, h: 1, d: 0 }, { t: .93, x: 0, y: 10, r: -100, h: 0, d: 0 }, { t: 1, x: 0, y: 0, r: 0, h: 0, d: 0 }];
+  function scoop(dir){
+    if (ms.busy) return;
+    if (dir < 0 && ms.inBowl <= 0) return;
+    Snd.wake(); ms.busy = true; ms.inBowl += dir; ms.mine += dir;
+    Snd.scoop(); buzz(15); say('');
+    const frames = dir > 0 ? IN : OUT, sc = $('scoop'), heap = $('heap'), pour = $('pour');
+    tween(620, p => {
+      const f = kf(frames, p);
+      sc.setAttribute('transform', 'translate(' + f.x.toFixed(1) + ' ' + f.y.toFixed(1) + ') rotate(' + f.r.toFixed(1) + ')');
+      heap.setAttribute('opacity', f.h.toFixed(2)); pour.setAttribute('opacity', f.d.toFixed(2));
+    }, () => { ms.busy = false; refresh(); });
+    refresh();
+  }
+  function check(){
+    if (ms.busy) return;
+    $('tally').hidden = true; $('hint').hidden = true; ms.hint = false;
+    const have = ms.inBowl * tool.n, ratio = Math.min(1.5, have / m.target);
+    const targetText = gabe ? T + ' ' + kidWord(T) : amount(m.target, m.unit);
+    const lineText = gabe ? T + ' ' + pl(T, tool.word) : targetText;
+    const haveText = gabe ? ms.inBowl + ' ' + kidWord(ms.inBowl) : amount(have, m.unit);
+    let ticks = '';
+    if (gabe) for (let i = 1; i <= Math.min(ms.inBowl, 12); i++) {
+      const y = 245 - (i / T) * 120; if (y > 62) ticks += '<line x1="112" y1="' + y.toFixed(1) + '" x2="208" y2="' + y.toFixed(1) + '" stroke="' + INK + '" stroke-width="1" opacity=".35"/>';
+    }
+    $('stage').innerHTML = SVG0 + COUNTER +
+      '<clipPath id="jc"><rect x="112" y="52" width="96" height="193" rx="8"/></clipPath>' +
+      '<path d="M210 90h22q14 0 14 14v52q0 14-14 14h-22" fill="none" stroke="' + INK + '" stroke-width="6"/>' +
+      '<rect x="110" y="50" width="100" height="197" rx="10" fill="#F4FAFB" stroke="' + INK + '" stroke-width="3"/>' +
+      '<g clip-path="url(#jc)"><rect id="fill" x="112" y="245" width="96" height="0" fill="' + m.color + '"/><line id="top" x1="112" x2="208" y1="245" y2="245" stroke="' + INK + '" stroke-width="2"/>' + ticks + '</g>' +
+      '<line x1="96" y1="125" x2="224" y2="125" stroke="#C0392B" stroke-width="3" stroke-dasharray="7 5"/>' +
+      '<text x="92" y="118" font-size="14" text-anchor="end" fill="#C0392B">card says</text><text x="92" y="136" font-size="14" text-anchor="end" fill="#C0392B">' + lineText + '</text>' +
+      '<text id="lvl" x="160" y="40" font-size="20" text-anchor="middle" fill="' + INK + '"></text></svg>';
+    setControls(''); say('Pouring it into the measuring jug...');
+    Snd.scoop();
+    tween(1100, p => {
+      const e = 1 - Math.pow(1 - p, 3), h = ratio * 120 * e;
+      $('fill').setAttribute('y', (245 - h).toFixed(1)); $('fill').setAttribute('height', h.toFixed(1));
+      $('top').setAttribute('y1', (245 - h).toFixed(1)); $('top').setAttribute('y2', (245 - h).toFixed(1));
+    }, () => {
+      $('lvl').textContent = haveText;
+      if (have === m.target) {
+        say('Exactly ' + targetText + '. Just right!'); Snd.yes(); buzz(30); nextButton();
+      } else {
+        const under = have < m.target;
+        say((gabe ? 'There ' + (ms.inBowl === 1 ? 'is ' : 'are ') + haveText + ' in the bowl. ' : 'You have ' + haveText + '. ') +
+            'The card says ' + targetText + '. ' + (under ? 'How many more ' + tool.word + 's?' : 'How many ' + tool.word + 's come out?'));
+        setControls('<button class="btn" id="hintBtn">Think it through</button><button class="btn big" id="again">' + (under ? 'Add more' : 'Take some out') + '</button>');
+        $('again').onclick = () => { ms.mine = 0; if (gabe) { ms.hint = false; $('hint').hidden = true; } scene(); controls(); say(under ? 'Scoop in what is missing.' : 'Scoop out the extra.'); };
+        $('hintBtn').onclick = hint;
+      }
+    });
+  }
+  function hint(){
+    const h = $('hint'); ms.hint = !ms.hint; h.hidden = !ms.hint; if (!ms.hint) return;
+    if (gabe) {
+      const n = Math.max(T, ms.inBowl); let c = '';
+      for (let i = 0; i < n; i++) {
+        const x = 16 + i * 26, inCard = i < T, filled = i < ms.inBowl;
+        c += '<circle cx="' + x + '" cy="23" r="10" style="fill:' + (filled ? (inCard ? 'var(--accent)' : '#E2574C') : '#fff') + '" stroke="' + INK + '" stroke-width="2.5"' + (inCard ? '' : ' stroke-dasharray="4 3"') + '/>';
+      }
+      h.innerHTML = (ms.inBowl < T ? 'The card needs every circle full. Count the empty ones.' : 'The red ones are extra. Count them.') + '<svg viewBox="0 0 ' + Math.max(320, n * 26 + 8) + ' 46">' + c + '</svg>';
+    } else {
+      const u = tool.unit ? TBSP : m.unit, per = u.per, parts = per / tool.n; let c = '';
+      for (let i = 0; i < parts; i++) c += '<rect x="' + (4 + i * (312 / parts)) + '" y="6" width="' + (312 / parts - 4) + '" height="34" rx="6" fill="' + (m.color === '#FFFFFF' ? '#EEE9E0' : m.color) + '" stroke="' + INK + '" stroke-width="2.5"/><text x="' + (4 + (i + .5) * (312 / parts) - 2) + '" y="29" font-size="15" text-anchor="middle" fill="' + INK + '" font-family="Grandstander,sans-serif" font-weight="800">' + (tool.n === 12 ? 'tsp' : tool.label.split(' ')[0]) + '</text>';
+      h.innerHTML = 'It takes this many ' + (tool.n === 12 ? pl(2, tool.kid) : tool.label + ' ' + tool.word + 's') + ' to fill 1 ' + u.one + '.<svg viewBox="0 0 320 46">' + c + '</svg>';
+    }
+  }
+  scene(); controls();
+  say(gabe ? (start > T ? 'Scoop out the extra, then tap Check.' : 'Scoop it in, then tap Check.') : 'Scoop it in. Tap Check when you think it is right.');
+};
+
+RENDER.mix = function(){
+  setCard('Stir it all together.', 'Draw circles in the bowl.');
+  $('stage').innerHTML = '<svg class="scene" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+    '<circle cx="160" cy="150" r="126" class="f-acc2" stroke="' + INK + '" stroke-width="3"/><circle cx="160" cy="150" r="108" fill="#FFFDF7" stroke="' + INK + '" stroke-width="3"/>' +
+    '<clipPath id="bc"><circle cx="160" cy="150" r="106"/></clipPath><g clip-path="url(#bc)">' +
+    '<g id="raw"><circle cx="150" cy="140" r="78" fill="#F6F0E0" stroke="#D8CDB4" stroke-width="2"/><path d="M175 190q30-10 45 10t-10 35-45 0-10-35z" fill="#A9D6EE"/><circle cx="110" cy="105" r="14" fill="#E2C24A"/><circle cx="132" cy="92" r="8" fill="#E2C24A"/>' +
+    '<g fill="#CDB48A"><circle cx="190" cy="110" r="3"/><circle cx="200" cy="120" r="3"/><circle cx="184" cy="124" r="3"/><circle cx="196" cy="104" r="3"/></g></g>' +
+    '<g id="dough" opacity="0"><path d="M70 150c0-55 45-85 95-80s85 40 80 90-50 80-95 75-80-35-80-85z" fill="#EBD9A8" stroke="#C9B37A" stroke-width="3"/></g>' +
+    '<g id="swirl" fill="none" stroke="#C9B37A" stroke-width="4" stroke-linecap="round" opacity=".7"><path d="M160 90a60 60 0 0 1 52 30"/><path d="M160 210a60 60 0 0 1-52-30"/><path d="M120 150a40 40 0 0 1 20-34"/></g></g>' +
+    '<g id="spoon"><line x1="250" y1="40" x2="190" y2="120" stroke="#B88E5C" stroke-width="10" stroke-linecap="round"/><ellipse cx="186" cy="126" rx="15" ry="20" fill="#DDB886" stroke="' + INK + '" stroke-width="2.5" transform="rotate(-37 186 126)"/></g></svg>';
+  const svg = $('stage').querySelector('svg'); let last = null, total = 0, done = false; const NEED = Math.PI * 2 * 3.5;
+  say('Stir round and round.');
+  $('stage').onpointermove = e => {
+    if (done || e.buttons === 0 && e.pointerType === 'mouse') { last = null; return; }
+    const p = svgPoint(svg, e), a = Math.atan2(p.y - 150, p.x - 150), d = Math.hypot(p.x - 150, p.y - 150);
+    if (d < 12 || d > 150) { last = null; return; }
+    if (last !== null) { let da = a - last; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; total += Math.abs(da); }
+    last = a;
+    const pr = Math.min(1, total / NEED), r = Math.min(d, 86), sx = 160 + Math.cos(a) * r, sy = 150 + Math.sin(a) * r;
+    $('raw').setAttribute('opacity', (1 - pr).toFixed(2)); $('dough').setAttribute('opacity', pr.toFixed(2));
+    $('swirl').setAttribute('transform', 'rotate(' + (total * 57.3 % 360).toFixed(0) + ' 160 150)');
+    $('spoon').setAttribute('transform', 'translate(' + (sx - 186).toFixed(1) + ' ' + (sy - 126).toFixed(1) + ')');
+    if (pr >= 1) { done = true; say('It came together into a shaggy dough.'); Snd.yes(); buzz(30); nextButton(); }
+  };
+  $('stage').onpointerdown = () => { last = null; };
+};
+
+RENDER.fold = function(){
+  setCard('Fold the dough 4 times.', 'Swipe up to fold.');
+  let n = 0;
+  function draw(){
+    const rx = 96 - n * 7, ry = 26 + n * 6;
+    let lumps = '';
+    for (let i = 0; i < 4 - n; i++) lumps += '<circle cx="' + (110 + i * 34) + '" cy="' + (236 - ry * 1.5) + '" r="12" fill="#EBD9A8" stroke="#C9B37A" stroke-width="3"/>';
+    $('stage').innerHTML = SVG0 + COUNTER + '<g id="blob">' + lumps + '<ellipse cx="160" cy="' + (250 - ry) + '" rx="' + rx + '" ry="' + ry + '" fill="#EBD9A8" stroke="#C9B37A" stroke-width="3"/>' +
+      '<path d="M' + (160 - rx * .5) + ' ' + (250 - ry * 1.2) + 'q' + rx * .5 + ' -10 ' + rx + ' 0" fill="none" stroke="#C9B37A" stroke-width="3" stroke-linecap="round"/></g>' +
+      [0, 1, 2, 3].map(i => '<circle cx="' + (124 + i * 24) + '" cy="278" r="7" fill="' + (i < n ? INK : '#fff') + '" stroke="' + INK + '" stroke-width="2.5"/>').join('') + '</svg>';
+  }
+  draw(); say('Swipe up to fold it over.');
+  let busy = false;
+  onSwipe('up', () => {
+    if (busy || n >= 4) return; busy = true; Snd.scoop(); buzz(15);
+    const b = $('blob');
+    tween(380, p => { const s = Math.sin(p * Math.PI); b.setAttribute('transform', 'translate(160 250) scale(' + (1 - s * .22).toFixed(3) + ' ' + (1 + s * .3).toFixed(3) + ') translate(-160 -250)'); },
+      () => { n++; busy = false; draw(); if (n >= 4) { say('Smooth and stretchy.'); Snd.yes(); nextButton(); } else say((4 - n) + ' more ' + pl(4 - n, 'fold') + '.'); });
+  });
+};
+
+RENDER.rise = function(){
+  setCard('Cover the bowl. Let it rise for 1 hour.', '');
+  $('stage').innerHTML = SVG0 + COUNTER + clockFace(262, 70, 44, 'ck') +
+    '<ellipse id="dome" cx="130" cy="180" rx="62" ry="6" fill="#EBD9A8" stroke="#C9B37A" stroke-width="3"/>' +
+    '<path id="towel" d="" class="f-acc" stroke="' + INK + '" stroke-width="3" opacity="0"/>' + bowlSide(130).replace('<ellipse cx="130" cy="178" rx="70" ry="9" fill="#5B5148"', '<ellipse cx="130" cy="178" rx="70" ry="3" fill="#5B5148"') + '</svg>';
+  setClock('ck', 262, 70, 270);
+  say('The dough needs a warm, quiet hour.');
+  setControls('<button class="btn big" id="cover">Cover the bowl</button>');
+  $('cover').onclick = () => {
+    Snd.wake(); setControls(''); say('One hour goes by...');
+    const towel = $('towel'), dome = $('dome'); towel.setAttribute('opacity', '1');
+    tween(5000, p => {
+      const e = p * p * (3 - 2 * p), ry = 6 + e * 44;
+      dome.setAttribute('ry', ry.toFixed(1)); dome.setAttribute('cy', (180 - ry * .35).toFixed(1));
+      const k = (ry * 1.75 + 6).toFixed(1); towel.setAttribute('d', 'M44 198L56 182C60 ' + (182 - k) + ' 200 ' + (182 - k) + ' 204 182L216 198z');
+      setClock('ck', 262, 70, 270 + e * 60);
+    }, () => { say('It doubled in size!'); Snd.ding(); nextButton(); });
+  };
+};
+
+function panScene(extra){
+  return '<svg class="scene" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="26" y="46" width="268" height="208" rx="22" fill="#4A4F57" stroke="' + INK + '" stroke-width="3"/>' +
+    '<rect id="slab" x="42" y="62" width="236" height="176" rx="26" fill="#EBD9A8" stroke="#C9B37A" stroke-width="3"/><g id="marks">' + (extra || '') + '</g></svg>';
+}
+let dimples = '';
+RENDER.dimple = function(){
+  setCard('Press it into the pan. Poke dimples all over.', '');
+  dimples = ''; $('stage').innerHTML = panScene(); let n = 0; const NEED = 10;
+  const svg = $('stage').querySelector('svg');
+  say('Poke the dough. ' + NEED + ' dimples to go.');
+  $('stage').onpointerdown = e => {
+    if (n >= NEED) return;
+    const p = svgPoint(svg, e); if (p.x < 54 || p.x > 266 || p.y < 74 || p.y > 226) return;
+    n++; Snd.wake(); Snd.pop(); buzz(12);
+    dimples += '<ellipse cx="' + p.x.toFixed(0) + '" cy="' + p.y.toFixed(0) + '" rx="11" ry="9" fill="#D9C48C"/><path d="M' + (p.x - 7).toFixed(0) + ' ' + (p.y + 3).toFixed(0) + 'q7 6 14 0" fill="none" stroke="#F7EBC6" stroke-width="2.5" stroke-linecap="round"/>';
+    $('marks').innerHTML = dimples;
+    if (n >= NEED) { say('Dimples everywhere.'); Snd.yes(); nextButton(); } else say((NEED - n) + ' ' + pl(NEED - n, 'dimple') + ' to go.');
+  };
+};
+RENDER.sprinkle = function(){
+  setCard('Sprinkle salt on top.', 'Swipe across the dough.');
+  $('stage').innerHTML = panScene(dimples); let n = 0, flecks = '';
+  say('Swipe across to sprinkle.');
+  onSwipe('side', () => {
+    if (n >= 3) return; n++; Snd.scoop(); buzz(10);
+    for (let i = 0; i < 16; i++) flecks += '<rect x="' + (56 + Math.random() * 204).toFixed(0) + '" y="' + (74 + Math.random() * 148).toFixed(0) + '" width="4" height="4" rx="1" fill="#fff" stroke="#BDB39E" stroke-width=".8"/>';
+    $('marks').innerHTML = dimples + flecks;
+    if (n >= 3) { say('Salted and ready for the oven.'); Snd.yes(); nextButton(); } else say('A little more.');
+  });
+};
+
+RENDER.bake = function(){
+  const gabe = S.player === 'gabe';
+  setCard('Bake at 450 for 20 minutes.', gabe ? 'Set the oven to 450.' : 'It goes in at 5:40.');
+  $('stage').innerHTML = SVG0 + COUNTER + clockFace(268, 72, 42, 'ck') +
+    '<rect x="14" y="30" width="204" height="222" rx="14" fill="#D5DBE0" stroke="' + INK + '" stroke-width="3"/>' +
+    '<rect x="14" y="30" width="204" height="40" rx="14" fill="#B9C2CA" stroke="' + INK + '" stroke-width="3"/><circle cx="46" cy="50" r="11" fill="#fff" stroke="' + INK + '" stroke-width="3"/><line x1="46" y1="50" x2="46" y2="42" stroke="' + INK + '" stroke-width="3" stroke-linecap="round"/>' +
+    '<text id="temp" x="150" y="57" font-size="18" text-anchor="middle" fill="' + INK + '">OFF</text>' +
+    '<rect x="34" y="88" width="164" height="146" rx="12" fill="#3A2E28" stroke="' + INK + '" stroke-width="3"/><rect id="glow" x="36" y="90" width="160" height="142" rx="10" fill="#F2A24A" opacity="0"/>' +
+    '<g id="tray" opacity="0"><line x1="40" y1="212" x2="192" y2="212" stroke="#9AA5AF" stroke-width="3"/><rect x="58" y="198" width="116" height="14" rx="4" fill="#4A4F57" stroke="' + INK + '" stroke-width="2"/>' +
+    '<path id="loaf" d="" fill="#EBD9A8" stroke="' + INK + '" stroke-width="2.5"/></g><rect x="60" y="76" width="112" height="7" rx="3.5" fill="#8C959D" stroke="' + INK + '" stroke-width="2"/></svg>';
+  setClock('ck', 268, 72, 340);
+  const loaf = p => $('loaf').setAttribute('d', 'M64 200q0 ' + (-(10 + p * 14)).toFixed(1) + ' 52 ' + (-(12 + p * 16)).toFixed(1) + 't52 ' + (12 + p * 16).toFixed(1) + 'z');
+  loaf(0);
+  const q = gabe ? { ask: 'Which one says 450?', opts: ['405', '450', '540'], right: '450', nudge: 'Look for 4, then 5, then 0.' }
+                 : { ask: 'It bakes for 20 minutes. When is it done?', opts: ['5:50', '6:00', '6:10'], right: '6:00', nudge: 'Count on 20 minutes from 5:40.' };
+  say(q.ask);
+  setControls('<div class="q">' + q.opts.map(o => '<button class="btn" data-o="' + o + '">' + o + '</button>').join('') + '</div>');
+  $('controls').querySelectorAll('button').forEach(b => b.onclick = () => {
+    Snd.wake();
+    if (b.dataset.o !== q.right) { wobble(b); say(q.nudge); return; }
+    Snd.yes(); $('temp').textContent = '450'; setControls(''); say('Yes! Swipe up to slide the pan in.');
+    $('glow').setAttribute('opacity', '.25'); let started = false;
+    onSwipe('up', () => {
+      if (started) return; started = true; $('tray').setAttribute('opacity', '1'); say('Baking... watch the clock.');
+      tween(7000, p => {
+        $('glow').setAttribute('opacity', (.25 + .2 * Math.sin(p * Math.PI)).toFixed(2));
+        loaf(Math.min(1, p * 1.4)); $('loaf').setAttribute('fill', mixColor('#EBD9A8', '#D69A3C', p));
+        setClock('ck', 268, 72, 340 + p * 20);
+      }, () => { say('Ding! Golden focaccia, out at 6:00.'); Snd.ding(); buzz(40); nextButton(); });
+    });
+  });
+};
+
+const STEAK = 'M92 152c0-38 42-50 74-42s50 30 42 60-40 46-74 38-42-26-42-56z';
+RENDER.sear = function(){
+  setCard('Salt the steak. Sear 3 minutes on each side.', 'Just salt. Nothing else.');
+  let phase = 'salt', salts = 0, flecks = '';
+  function draw(side, inPan){
+    const raw = side === 'raw';
+    $('stage').innerHTML = '<svg class="scene" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+      (inPan ? '<rect x="236" y="140" width="96" height="22" rx="9" fill="#3B3B40" stroke="' + INK + '" stroke-width="3"/><circle cx="150" cy="152" r="112" fill="#3B3B40" stroke="' + INK + '" stroke-width="3"/><circle cx="150" cy="152" r="96" fill="#2A2A2E"/>'
+             : '<rect x="30" y="52" width="260" height="200" rx="20" fill="#DDB886" stroke="' + INK + '" stroke-width="3"/>') +
+      '<g id="stk"><path d="' + STEAK + '" fill="' + (raw ? '#C4423F' : '#7B4A2D') + '" stroke="' + (raw ? '#F1D9C7' : '#5E3620') + '" stroke-width="7"/><path d="' + STEAK + '" fill="none" stroke="' + INK + '" stroke-width="2"/>' +
+      (raw ? '<path d="M120 140q20-12 40 0M135 170q22 10 44-2" fill="none" stroke="#E9A9A0" stroke-width="3" stroke-linecap="round"/>' : '<path d="M118 132l56 44M140 122l56 44M108 156l48 38" fill="none" stroke="#4E2C18" stroke-width="5" stroke-linecap="round"/>') +
+      '<g id="fl">' + flecks + '</g></g>' +
+      (inPan ? '<g fill="none" stroke="#E8E8EC" stroke-width="4" stroke-linecap="round" id="wisps"><path class="steam" d="M84 96q-8-12 0-24"/><path class="steam b" d="M150 70q-8-12 0-24"/><path class="steam c" d="M214 100q-8-12 0-24"/></g>' : '') + '</svg>';
+  }
+  draw('raw', false); say('Swipe across to salt the steak.');
+  onSwipe('side', () => {
+    if (phase !== 'salt') return; salts++; Snd.scoop(); buzz(10);
+    for (let i = 0; i < 9; i++) flecks += '<rect x="' + (112 + Math.random() * 78).toFixed(0) + '" y="' + (124 + Math.random() * 60).toFixed(0) + '" width="4" height="4" rx="1" fill="#fff" stroke="#BDB39E" stroke-width=".8"/>';
+    $('fl').innerHTML = flecks;
+    if (salts >= 2) { phase = 'place'; say('Now put it in the hot pan.'); setControls('<button class="btn big" id="pan">Into the pan</button>'); $('pan').onclick = toPan; }
+  });
+  function cook(msg, after){
+    say(msg); Snd.sizzle(3.5);
+    const stk = $('stk');
+    tween(3500, p => { stk.setAttribute('transform', 'translate(' + (Math.sin(p * 40) * .6).toFixed(2) + ' 0)'); }, after);
+  }
+  function toPan(){
+    Snd.wake(); setControls(''); phase = 'side1'; draw('raw', true);
+    cook('Sizzle... side one is searing.', () => {
+      phase = 'flip'; say('Swipe up to flip it!');
+      onSwipe('up', () => {
+        if (phase !== 'flip') return; phase = 'flipping'; buzz(20); flecks = '';
+        tween(220, p => $('stk').setAttribute('transform', 'translate(0 152) scale(1 ' + (1 - p).toFixed(3) + ') translate(0 -152)'), () => {
+          draw('seared', true);
+          tween(220, p => $('stk').setAttribute('transform', 'translate(0 152) scale(1 ' + p.toFixed(3) + ') translate(0 -152)'), () => {
+            phase = 'side2';
+            cook('Look at that crust. Side two is searing.', () => { phase = 'ok'; say('Seared on both sides.'); Snd.yes(); nextButton(); });
+          });
+        });
+      });
+    });
+  }
+};
+
+function slices(cuts, x0, y, w, h){
+  let s = '', x = x0;
+  for (let i = 0; i < 5; i++) {
+    s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + Math.min(10, w / 2) + '" fill="#7B4A2D" stroke="' + INK + '" stroke-width="2"/>';
+    if (i < cuts) s += '<rect x="' + (x + w - w * .34) + '" y="' + (y + h * .1) + '" width="' + (w * .3) + '" height="' + (h * .8) + '" rx="3" fill="#E58B86"/>';
+    x += w + (i < cuts ? Math.max(4, w * .3) : 0);
+  }
+  return s;
+}
+RENDER.slice = function(){
+  setCard('Slice the steak.', 'Swipe down to cut.');
+  let n = 0;
+  const draw = () => { $('stage').innerHTML = '<svg class="scene" viewBox="0 0 320 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="30" y="52" width="260" height="200" rx="20" fill="#DDB886" stroke="' + INK + '" stroke-width="3"/>' + slices(n, 84, 104, 26, 96) + '</svg>'; };
+  draw(); say('Swipe down to slice. 4 cuts.');
+  onSwipe('down', () => {
+    if (n >= 4) return; n++; Snd.pop(); buzz(12); draw();
+    if (n >= 4) { say('4 cuts make 5 slices. Pink in the middle.'); Snd.yes(); nextButton(); } else say((4 - n) + ' more ' + pl(4 - n, 'cut') + '.');
+  });
+};
+
+const LAYERS = {
+  bottom: { name: 'Bottom bread', art: (x, y) => '<rect x="' + (x - 46) + '" y="' + y + '" width="92" height="16" rx="6" fill="#D69A3C" stroke="' + INK + '" stroke-width="2.5"/><rect x="' + (x - 44) + '" y="' + (y - 5) + '" width="88" height="9" rx="4" fill="#F6E7BE" stroke="' + INK + '" stroke-width="2"/>' },
+  steak:  { name: 'Steak', art: (x, y) => slices(5, x - 44, y - 2, 12, 16) },
+  top:    { name: 'Top bread', art: (x, y) => '<path d="M' + (x - 46) + ' ' + (y + 16) + 'v-8q0-16 46-16t46 16v8z" fill="#D69A3C" stroke="' + INK + '" stroke-width="2.5"/><g fill="#B87E2A"><circle cx="' + (x - 20) + '" cy="' + (y + 2) + '" r="3"/><circle cx="' + x + '" cy="' + (y - 2) + '" r="3"/><circle cx="' + (x + 22) + '" cy="' + (y + 3) + '" r="3"/></g>' }
+};
+function plate(stack, big){
+  const ys = { bottom: 214, steak: 200, top: 178 };
+  return '<ellipse cx="160" cy="236" rx="118" ry="20" fill="#fff" stroke="' + INK + '" stroke-width="3"/><ellipse cx="160" cy="234" rx="84" ry="11" fill="#EEF1F2"/>' +
+    stack.map((k, i) => '<g' + (i === stack.length - 1 && !big ? ' class="drop"' : '') + '>' + LAYERS[k].art(160, ys[k]) + '</g>').join('');
+}
+RENDER.build = function(){
+  setCard('Build the sandwich.', 'Bread, steak, bread.');
+  const order = ['bottom', 'steak', 'top'], tray = ['top', 'steak', 'bottom'], stack = [];
+  function draw(){
+    $('stage').innerHTML = '<svg class="scene" viewBox="0 0 320 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true">' + COUNTER +
+      tray.map((k, i) => stack.includes(k) ? '' : '<g class="piece" data-k="' + k + '" style="cursor:pointer"><rect x="' + (10 + i * 104) + '" y="40" width="96" height="86" rx="14" fill="#FFFEFA" stroke="' + INK + '" stroke-width="3"/>' + LAYERS[k].art(58 + i * 104, 68) +
+        '<text x="' + (58 + i * 104) + '" y="116" font-size="12" text-anchor="middle" fill="' + INK + '">' + LAYERS[k].name + '</text></g>').join('') + plate(stack) + '</svg>';
+    $('stage').querySelectorAll('.piece').forEach(g => g.onclick = () => {
+      const k = g.dataset.k, want = order[stack.length];
+      if (k !== want) { say(LAYERS[want].name + ' goes on ' + (stack.length ? 'next.' : 'first.')); buzz(8); return; }
+      stack.push(k); Snd.wake(); Snd.pop(); buzz(15); draw();
+      if (stack.length === 3) { say('That is a sandwich.'); Snd.yes(); nextButton('Serve it'); } else say('What goes on next?');
+    });
+  }
+  draw(); say('Tap what goes on the plate first.');
+};
+
+RENDER.done = function(){
+  const name = S.player === 'lily' ? 'Lily' : 'Gabe';
+  setCard('Steak Sandwich on Focaccia', 'Made by Chef ' + name + '.');
+  $('stage').innerHTML = '<svg class="scene" viewBox="30 120 260 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + plate(['bottom', 'steak', 'top'], true) +
+    '<g fill="none" stroke="#9FB4B8" stroke-width="3" stroke-linecap="round"><path class="steam" d="M134 160q-6-9 0-18"/><path class="steam b" d="M160 154q-6-9 0-18"/><path class="steam c" d="M186 160q-6-9 0-18"/></g></svg>';
+  saved = Store.load();
+  saved.made = saved.made || {}; saved.made[S.player] = saved.made[S.player] || {};
+  const rec = saved.made[S.player][RID] || { count: 0 };
+  rec.count++; rec.last = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  saved.made[S.player][RID] = rec; Store.save(saved);
+  say('You cooked the whole recipe. Ask Mom if you can make it for real.');
+  Snd.ding();
+  setControls('<button class="btn next" id="fin">Back to the recipe box</button>');
+  $('fin').onclick = () => show('home');
+};
+
+/* ---------- home wiring ---------- */
+function pick(p){ S.player = p; saved = Store.load(); saved.player = p; Store.save(saved); applyPlayer(); }
+$('pLily').onclick = () => pick('lily');
+$('pGabe').onclick = () => pick('gabe');
+$('start').onclick = () => { Snd.wake(); show('play'); go(0); };
+$('btnHome').onclick = () => show('home');
+$('btnReal').onclick = () => { $('sheet').hidden = false; };
+$('sheetClose').onclick = () => { $('sheet').hidden = true; };
+$('btnSound').onclick = () => {
+  Snd.on = !Snd.on; saved = Store.load(); saved.sound = Snd.on; Store.save(saved);
+  $('btnSound').textContent = 'Sound: ' + (Snd.on ? 'on' : 'off'); $('btnSound').setAttribute('aria-pressed', Snd.on);
+};
+$('btnSound').textContent = 'Sound: ' + (Snd.on ? 'on' : 'off'); $('btnSound').setAttribute('aria-pressed', Snd.on);
+
+/* Keep the chef and step if the page is republished while open. */
+const hot = window.claude && window.claude.hot;
+function boot(d){
+  d = d || {};
+  if (d.player === 'gabe' || d.player === 'lily') S.player = d.player;
+  applyPlayer();
+  if (d.screen === 'play' && Number.isInteger(d.step) && d.step < STEPS.length - 1) { show('play'); go(d.step); }
+}
+if (hot && hot.snapshot) hot.snapshot(() => ({ player: S.player, screen: S.screen, step: S.step }));
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+</script>
+</body>
+</html>
