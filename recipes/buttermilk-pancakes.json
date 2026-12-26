@@ -1,0 +1,37 @@
+{
+  "title": "Buttermilk Pancakes",
+  "source": "Mom's card. From At Home with Lynn Crawford.",
+  "makes": "Makes 11 to 12 pancakes",
+  "cards": ["cards/buttermilk-pancakes-1.jpg", "cards/buttermilk-pancakes-2.jpg"],
+  "dish": "pancakes",
+  "ingredients": {
+    "flour": { "short": "Flour", "name": "all-purpose flour", "look": "bag", "color": "#F6F0E0", "card": "1¼ cups all-purpose flour" },
+    "sugar": { "short": "Sugar", "name": "sugar", "look": "bag", "color": "#FFFFFF", "card": "3 tablespoons sugar" },
+    "bakingpowder": { "short": "Baking powder", "name": "baking powder", "look": "can", "color": "#F1EEE6", "card": "2½ teaspoons baking powder" },
+    "salt": { "short": "Salt", "name": "salt", "look": "jar", "color": "#E9E6DF", "card": "½ teaspoon salt" },
+    "egg": { "short": "Egg", "name": "large egg", "one": "egg", "many": "eggs", "look": "egg", "color": "#F1DCC0", "card": "1 large egg" },
+    "buttermilk": { "short": "Buttermilk", "name": "buttermilk", "look": "carton", "color": "#FBF6E4", "card": "1¼ cups buttermilk" },
+    "butter": { "short": "Butter", "name": "melted butter", "look": "stick", "color": "#F3D46B", "card": "3 tablespoons melted butter" },
+    "vanilla": { "short": "Vanilla", "name": "vanilla extract", "look": "bottle", "color": "#6B4226", "card": "1 teaspoon vanilla extract" }
+  },
+  "decoys": ["pepper"],
+  "steps": [
+    { "do": "gather" },
+    { "do": "measure", "what": "flour", "amount": "1 1/4 cups", "tools": ["1/4 cup"], "gabe": { "start": 2 } },
+    { "do": "measure", "what": "sugar", "amount": "3 tbsp", "tools": ["1 tbsp"], "gabe": { "start": 0 } },
+    { "do": "measure", "what": "bakingpowder", "amount": "2 1/2 tsp", "tools": ["1/2 tsp"], "gabe": { "start": 7 } },
+    { "do": "measure", "what": "salt", "amount": "1/2 tsp", "tools": ["1/4 tsp"], "gabe": { "start": 1 } },
+    { "do": "stir", "card": "Whisk the dry ingredients together.", "note": "Draw circles in the bowl.", "vessel": "bowl", "from": ["#F6F0E0", "#FFFFFF", "#E9E6DF"], "to": "#F4EDDC", "turns": 2, "after": "The dry bowl is ready." },
+    { "do": "count", "what": "egg", "n": 1, "card": "Crack 1 large egg into a second bowl." },
+    { "do": "measure", "what": "buttermilk", "amount": "1 1/4 cups", "tools": ["1 cup", "1/4 cup"], "gabe": { "tool": "1/4 cup", "start": 3 } },
+    { "do": "measure", "what": "butter", "amount": "3 tbsp", "tools": ["1 tsp"], "gabe": { "start": 6 } },
+    { "do": "measure", "what": "vanilla", "amount": "1 tsp", "tools": ["1/4 tsp"], "gabe": { "start": 5 } },
+    { "do": "stir", "card": "Whisk the wet ingredients together.", "note": "Draw circles in the bowl.", "vessel": "bowl", "from": ["#FBF6E4", "#F2C230", "#F3D46B", "#6B4226"], "to": "#F6E7A8", "turns": 2, "after": "The wet bowl is ready." },
+    { "do": "pour", "card": "Pour the wet bowl into the dry bowl.", "color": "#F6E7A8", "from": "wet bowl", "to": "dry bowl", "target": "bowl", "after": "Wet meets dry." },
+    { "do": "stir", "card": "Mix until the batter is smooth.", "note": "Draw circles in the bowl.", "vessel": "bowl", "from": ["#F4EDDC", "#F6E7A8", "#F6E7A8"], "to": "#F3E2AE", "turns": 3, "after": "Smooth batter. No lumps." },
+    { "do": "ask", "card": "Cook 1/4 cup of batter at a time.",
+      "lily": { "ask": "The batter makes 12 pancakes. The pan fits 3 at a time. How many batches?", "options": ["3", "4", "6"], "answer": "4", "nudge": "Count by threes until you reach 12.", "show": { "look": "pancake", "groups": [12] } },
+      "gabe": { "ask": "3 pancakes are done. 2 more are cooking. How many pancakes is that?", "options": ["4", "5", "6"], "answer": "5", "nudge": "Start at 3 and count 2 more.", "show": { "look": "pancake", "groups": [3, 2] } } },
+    { "do": "fry", "item": "pancake", "count": 3, "card": "Cook in a non-stick skillet on low to medium heat.", "note": "Flip each pancake once.", "pour": "Pour 1/4 cup of batter" }
+  ]
+}
