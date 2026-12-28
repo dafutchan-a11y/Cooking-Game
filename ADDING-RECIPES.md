@@ -29,8 +29,8 @@ The quickest way to make a new recipe file is to give Claude a photo of the card
 }
 ```
 
-- `dish` is the picture at the end: `pancakes`, `soup`, `sandwich`, `cookies` or `pasta`. A `soup` can take a `dishColor`, and `dishChunks` (a list of colours) to make it a stew.
-- Ingredient `look` is one of: `bag`, `jar`, `can`, `carton`, `box`, `stick`, `egg`, `onion`, `garlic`, `carrot`, `potato`, `leaf`, `steak`, `meat`, `shrimp`, `cheese`, `lemon`, `bottle`.
+- `dish` is the picture at the end: `pancakes`, `soup`, `sandwich`, `cookies`, `pasta`, `noodles` or `quesadilla`. A `soup` can also take `dishTop`, a list of toppings (`avocado`, `sourcream`, `cheese`). A `soup` can take a `dishColor`, and `dishChunks` (a list of colours) to make it a stew.
+- Ingredient `look` is one of: `bag`, `jar`, `can`, `carton`, `box`, `stick`, `egg`, `onion`, `garlic`, `carrot`, `potato`, `leaf`, `steak`, `meat`, `shrimp`, `cheese`, `bellpepper`, `mushroom`, `tomato`, `corn`, `avocado`, `chicken`, `tortilla`, `greenonion`, `sprouts`, `lemon`, `bottle`.
 - `decoys` are extra things on the shelf that are not on the card: `pepper`, `lemon`, `sugar`, `milk`, `rice`, `honey`, `ketchup`, `cinnamon`. Up to 9 shelf items show as big tiles, 10 to 12 as small tiles, and 13 to 16 as smaller ones.
 - Any step can have `"card"` (the big line), `"note"` (the small line) and `"after"` (what it says when the step is finished).
 
@@ -43,13 +43,15 @@ The quickest way to make a new recipe file is to give Claude a photo of the card
 | `count` | Adds whole things (eggs, bay leaves), then checks | `what`, `n`, and the ingredient needs `one` and `many` |
 | `stir` | Draws circles | `vessel` (`bowl`, `pan`, `pot`), `from` (colours before), `to` (colour after), `turns`, optional `chunks` colour with `chunksTo` (the colour they turn), optional `noodles` colour, optional `"shape": "dough"` |
 | `pour` | Swipes down | `color`, `from` and `to` (labels), `target` (`bowl`, `pan`, `pot`, `strainer`) |
-| `chop` | Swipes down to cut | `item` (`onion`, `garlic`, `carrot`, `potato`, `steak`), `cuts` |
+| `chop` | Swipes down to cut | `item` (`onion`, `garlic`, `carrot`, `potato`, `pepper`, `mushroom`, `tomato`, `greenonion`, `chicken`, `steak`), `cuts`, optional `color`, optional `"pieces": "slices"` |
 | `fold` | Swipes up | `n` |
 | `poke` | Taps the dough, or with `"look": "cookies"` drops spoonfuls on a baking sheet | `n` |
-| `sprinkle` | Swipes across | `n`, optional `over` (`pot`, `pan`, `bowl`) with `color`, optional `"pepper": true` |
+| `sprinkle` | Swipes across | `n`, optional `over` (`pot`, `pan`, `bowl`) with `color`, optional `"pepper": true`, optional `fleck` (the colour of the specks) |
 | `squeeze` | Taps a lemon | `n`, `color` |
-| `wait` | Watches a short time-lapse | `scene` (`rise`, `oven`, `pan`, `slowcooker`, `pressure`, `rack`), `seconds` (10 at most), optional `clock` and `minutes`, `go` (button label), `during`, optional question. An `oven` can bake `"food": "cookies"`. A `pan` can be a `"vessel": "pot"` and can `melt`, `puddle` or `boil` |
-| `fry` | Cooks and flips | `item` (`pancake` with `count` and `pour`, or `steak` with `salt`) |
+| `wait` | Watches a short time-lapse | `scene` (`rise`, `oven`, `pan`, `slowcooker`, `pressure`, `rack`), `seconds` (10 at most), optional `clock` and `minutes`, `go` (button label), `during`, optional question. An `oven` can bake `"food": "cookies"` or `"food": "flat"` (a folded tortilla). A `pan` can be a `"vessel": "pot"` and can `melt`, `puddle` or `boil` |
+| `fry` | Cooks and flips | `item` (`pancake` with `count` and `pour`, `steak` with `salt`, or `noodles` for a crispy noodle nest) |
+| `flat` | Works on a tortilla on a baking tray, one action per step | `act`: `line` (parchment), `lay`, `brush`, `flip`, `sprinkle`, `scoop`, `fold`. `sprinkle` and `scoop` take `n` and `"half": true` to keep to one half. `sprinkle` takes a `color`. `"toast": 1` or `2` browns it |
+| `top` | Taps toppings onto a bowl, in any order | `color`, optional `chunks`, and `items`, each with `id`, `name`, `look` (`avocado`, `sourcream`, `cheese`) |
 | `pick` | Taps things to lift them out | `n`, `color`, `look` (`leaf`, `beef`, `shrimp`), `things` (the word for them), optional `vessel` |
 | `blend` | Presses and holds | `color`, `to`, `chunks` |
 | `ask` | Answers a question | `lily` and `gabe` (see below) |
@@ -69,6 +71,7 @@ The finished-dish screen is added automatically.
 - In the easier mode the card shows whole scoops, and the number already in the bowl changes each play: some already in (how many more?), too many (how many come out?), or none (count them in).
 - To pin a problem, add `"tools"`: `"tools": ["1/4 cup"]`, or two to combine: `"tools": ["1 cup", "1/4 cup"]`. To pin the easier mode, add `"gabe": { "tool": "1/4 cup", "start": 2 }`.
 - A measuring step can have its own `"card"` line when the automatic one reads oddly.
+- A measuring step can pin up a note with `"sticky"`, a short list of lines. The chili and the linguine use it for the beer and the wine: `"sticky": ["FOR COOKING ONLY", "Beer is for grown-ups.", "We cook with it.", "We never drink it."]`.
 
 ## Questions
 
@@ -80,6 +83,6 @@ The finished-dish screen is added automatically.
 
 - `nudge` is what the game says after a wrong tap.
 - A question can carry its own `card` line, so each child can see a different one.
-- `show` draws things to count: `look` is `pancake` or `cup`, `groups` is how many in each group.
+- `show` draws things to count: `look` is `pancake`, `cup` or `dot`, `groups` is how many in each group.
 - A `wait` step can carry the same `lily` and `gabe` questions. They are asked before the timer starts.
 - For clock questions, give the step a `"clock": "5:40"` and add `"readClock": true` to the question. The question should not say the time. After one wrong tap a Clock hint button appears and tells her what the clock says.
